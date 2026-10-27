@@ -15,11 +15,11 @@ datasets:
     categories: [inverter_generation, plant_weather_sensor]
     measurement_types: [dc_power, ac_power, daily_yield, total_yield,
                         ambient_temperature, module_temperature, irradiation]
-    time_resolution: 15 minutes (to be confirmed by profiling)
-    time_coverage: 34 days in 2020 (exact range to be confirmed by profiling)
+    time_resolution: 15 minutes (modal interval, verified by profiling)
+    time_coverage: 2020-05-15 00:00 to 2020-06-17 23:45 local clock time, 34 days (verified by profiling)
     geographic_coverage: >-
       India (country level only). No state, city, coordinates or timezone published.
-      Longitude may be inferred from data — see docs/location-inference.md.
+      Longitude inferred from data (~80°E, labelled inferred) — see docs/location-inference.md.
     file_formats: [csv]
     approx_download_bytes: 11233523
     license: Data files © Original Authors
@@ -32,7 +32,11 @@ datasets:
       - Only 34 days; too short for seasonal forecasting.
       - No plant coordinates, capacity, or timezone metadata.
       - Units of power/irradiation are not documented by the publisher.
-      - Community analyses report day-first timestamps in Plant 1 that are easily misparsed.
+      - 'Plant 1 generation timestamps are day-first (%d-%m-%Y %H:%M); the other three files use %Y-%m-%d %H:%M:%S.'
+      - 'Plant 1 DC_POWER is ~10x AC_POWER (median ratio 10.22); DAILY_YIELD matches the AC integral, so DC_POWER is scaled by 10.'
+      - 'Plant 2 TOTAL_YIELD contains zeros and inconsistent counter magnitudes (1162 decreases across 22 inverters); not usable as a cumulative counter.'
+      - 'DAILY_YIELD can be non-zero at 00:00 (reset lag): 161 rows (Plant 1), 516 rows (Plant 2).'
+      - 'Telemetry gaps: generation 68,778 / 67,698 rows vs 71,808 for complete 22-inverter coverage.'
     intended_use: >-
       Primary real dataset for bronze/silver/gold pipeline, data quality, anomaly
       detection, inverter comparison and short-horizon forecasting baselines.
@@ -46,26 +50,33 @@ datasets:
         plant_label: plant_1
         size_bytes: 4839076
         expected_columns: [DATE_TIME, PLANT_ID, SOURCE_KEY, DC_POWER, AC_POWER, DAILY_YIELD, TOTAL_YIELD]
+        columns_verified: true
       - name: Plant_1_Weather_Sensor_Data.csv
         role: weather_sensor
         plant_label: plant_1
         size_bytes: 287847
         expected_columns: [DATE_TIME, PLANT_ID, SOURCE_KEY, AMBIENT_TEMPERATURE, MODULE_TEMPERATURE, IRRADIATION]
+        columns_verified: true
       - name: Plant_2_Generation_Data.csv
         role: generation
         plant_label: plant_2
         size_bytes: 5805157
         expected_columns: [DATE_TIME, PLANT_ID, SOURCE_KEY, DC_POWER, AC_POWER, DAILY_YIELD, TOTAL_YIELD]
+        columns_verified: true
       - name: Plant_2_Weather_Sensor_Data.csv
         role: weather_sensor
         plant_label: plant_2
         size_bytes: 301443
         expected_columns: [DATE_TIME, PLANT_ID, SOURCE_KEY, AMBIENT_TEMPERATURE, MODULE_TEMPERATURE, IRRADIATION]
+        columns_verified: true
     verification:
       status: partially_verified
       verified_on: 2026-10-27
-      method: Kaggle public API (datasets/view and datasets/list endpoints).
-      unverified_fields: [columns, time_coverage, time_resolution, units, timezone]
+      method: >-
+        Kaggle public API (datasets/view, datasets/list) on 2026-10-27; columns, row counts,
+        time range, sampling interval and identifiers verified by profiling ingestion run
+        20261027T131425281141Z-369c0d.
+      unverified_fields: [official_units, timezone]
 
   - dataset_id: short_term_solar_forecasting
     name: Short-term solar power forecasting (Kaggle competition)

@@ -20,7 +20,8 @@ def test_primary_dataset_records_verified_facts(catalog: Catalog) -> None:
     assert e.kaggle_ref == "anikannal/solar-power-generation-data"
     assert e.redistribution_permitted is False
     assert e.verification.status is VerificationStatus.PARTIALLY_VERIFIED
-    assert "columns" in e.verification.unverified_fields
+    assert set(e.verification.unverified_fields) == {"official_units", "timezone"}
+    assert all(f.columns_verified for f in e.files)
     assert {f.name for f in e.files} == {
         "Plant_1_Generation_Data.csv",
         "Plant_1_Weather_Sensor_Data.csv",

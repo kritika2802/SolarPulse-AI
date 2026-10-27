@@ -52,3 +52,31 @@ are synthetic numbers, not results for the real plants.
 `uv run solarpulse analyze infer-longitude solar_power_generation` writes
 `data/_metadata/location_inference/<dataset>/<ingestion_run>.json`.
 Any downstream weather enrichment must carry the `inferred` label and the uncertainty.
+
+## Results on the real data (ingestion run `20261027T131425281141Z-369c0d`)
+
+| Plant | Longitude (inferred) | Statistical ± | Systematic ± | Conservative ± | Days used | Midpoint cross-check |
+|---|---:|---:|---:|---:|---:|---:|
+| 4135001 (Plant 1) | 80.44°E | 0.86° | 1.875° | 3.60° | 31/34 | 79.77°E |
+| 4136001 (Plant 2) | 80.01°E | 0.54° | 1.875° | 2.96° | 31/34 | 77.89°E |
+
+Both estimates lie inside India's longitude range. Latitude is unknown, so this defines a
+north–south band, not a location.
+
+### What the daily values show
+Daily estimates scatter widely (Plant 1: 66.4°–94.1°; Plant 2: 71.6°–100.4°) because partial
+cloud shifts the irradiance centroid; the late-May/June window overlaps the pre-monsoon period.
+Plant 2's clearest days (22–28 May) agree within about ±0.5° around 80°E.
+
+### Exploratory check (not yet part of the method)
+Ranking days by profile roughness (Σ|second difference| / Σ irradiance) and keeping the
+smoothest quarter gave: Plant 2 → 80.00°E (MAD 0.39° over 7 days); Plant 1 → 79.02°E (MAD
+1.88°). Plant 1's sensor is far rougher even on its best days (roughness 0.08 vs 0.01), so its
+estimate is the weaker of the two. To avoid tuning the method until it produces a preferred
+number, a clear-day filter will only be adopted if it is specified in advance and validated on
+synthetic data with injected partial clouds.
+
+### Implication for weather enrichment
+A longitude band without latitude is not enough to query a point-based weather API
+responsibly. Open-Meteo enrichment for these plants stays disabled unless a latitude source
+is found; plant sensor data remains the primary weather signal.
