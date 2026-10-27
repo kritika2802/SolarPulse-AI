@@ -20,6 +20,11 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="SOLARPULSE_", env_file=".env", extra="ignore")
 
     data_root: Path = Field(default=Path("data"), description="Root of local analytical storage.")
+    dataset_id: str = Field(
+        default="solar_power_generation",
+        pattern=r"^[a-z][a-z0-9_]{2,63}$",
+        description="Dataset served by the analytics services / MCP server.",
+    )
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     log_format: Literal["json", "text"] = "json"
     download_timeout_seconds: int = Field(default=600, ge=10, le=3600)

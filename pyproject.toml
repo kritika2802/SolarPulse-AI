@@ -33,6 +33,7 @@ dev = [
 
 [project.scripts]
 solarpulse = "solarpulse.cli:app"
+solarpulse-mcp = "solarpulse.mcp_server.server:main"
 
 [build-system]
 requires = ["hatchling>=1.27"]
@@ -52,6 +53,7 @@ ignore = ["S101"]  # assert is fine in tests
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "DTZ"]
+"src/solarpulse/domain/data_dictionary.py" = ["E501"]  # tabular reference data
 
 [tool.mypy]
 python_version = "3.12"

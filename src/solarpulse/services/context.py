@@ -23,5 +23,6 @@ class ServiceContext:
         return self._repo
 
     @classmethod
-    def from_settings(cls, dataset_id: str = DEFAULT_DATASET) -> ServiceContext:
-        return cls(LocalStorage(get_settings().data_root), dataset_id)
+    def from_settings(cls, dataset_id: str | None = None) -> ServiceContext:
+        s = get_settings()
+        return cls(LocalStorage(s.data_root), dataset_id or s.dataset_id)
