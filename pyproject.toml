@@ -1,0 +1,70 @@
+[project]
+name = "solarpulse-ai"
+version = "0.1.0"
+description = "Renewable energy intelligence platform exposing data engineering and analytics through an MCP server."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { text = "MIT" }
+authors = [{ name = "Kritika Sharma" }]
+dependencies = [
+    "pydantic>=2.11,<3",
+    "pydantic-settings>=2.10,<3",
+    "polars>=1.30,<2",
+    "pyarrow>=20",
+    "duckdb>=1.3,<2",
+    "typer>=0.16",
+    "pyyaml>=6.0",
+    "httpx>=0.28",
+    "mcp>=2.3,<3",
+]
+
+[project.optional-dependencies]
+# Kaggle CLI is only needed for the explicit `datasets download` command.
+kaggle = ["kaggle>=2.1,<3"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4",
+    "pytest-cov>=6.2",
+    "ruff>=0.12",
+    "mypy>=1.17",
+    "types-PyYAML",
+]
+
+[project.scripts]
+solarpulse = "solarpulse.cli:app"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/solarpulse"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "N", "SIM", "RUF", "PTH", "DTZ"]
+ignore = ["S101"]  # assert is fine in tests
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "DTZ"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "integration: tests that exercise multiple layers locally (no network)",
+    "network: requires internet access (excluded by default in CI)",
+    "azure: requires Azure credentials and resources",
+    "kaggle: requires Kaggle credentials",
+]

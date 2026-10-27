@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+kaggle.json
+access_token
+
+# Data: raw Kaggle files are "© Original Authors" — do not redistribute.
+# Only small synthetic fixtures under tests/fixtures are committed.
+data/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
