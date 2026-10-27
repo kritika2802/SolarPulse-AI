@@ -49,6 +49,11 @@ class PlantSpec:
     inverters: int
     timestamp_format: str
     dc_scale_factor: float = 1.0  # inject e.g. 10.0 to simulate a unit/scale defect
+    # Fault injection for analytics tests (no extra random draws => reproducible baselines).
+    derated_inverter: int | None = None  # index into this plant's inverters
+    derate_factor: float = 1.0
+    derate_days: tuple[int, ...] = ()
+    outage: tuple[int, int, int, int] | None = None  # (inverter idx, day, start hour, n slots)
 
 
 @dataclass
@@ -110,8 +115,15 @@ def generate_kaggle_like(out_dir: Path, spec: FixtureSpec | None = None) -> dict
                     round(ghi / 1000.0, 6),
                 ]
             )
-            for k in inverters:
+            for idx, k in enumerate(inverters):
                 ac = max(0.0, ghi * 1.2 * (1 - 0.004 * (module - 25)) * (1 + rng.gauss(0, 0.01)))
+                if idx == plant.derated_inverter and day_index in plant.derate_days:
+                    ac *= plant.derate_factor
+                if plant.outage is not None:
+                    o_inv, o_day, o_hour, o_slots = plant.outage
+                    slot = (ts.hour * 60 + ts.minute - o_hour * 60) // spec.interval_minutes
+                    if idx == o_inv and day_index == o_day and 0 <= slot < o_slots:
+                        ac = 0.0
                 dc = ac * 1.03 * plant.dc_scale_factor
                 daily[k] += ac * spec.interval_minutes / 60
                 total[k] += ac * spec.interval_minutes / 60

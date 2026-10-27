@@ -47,3 +47,13 @@ class QualityGateError(SolarPulseError):
     """One or more non-heuristic data quality checks exceeded their error threshold."""
 
     exit_code = 9
+
+
+class AssetNotFoundError(SolarPulseError):
+    exit_code = 3
+
+
+class RequestValidationError(SolarPulseError):
+    """Arguments are well-typed but violate a business rule (e.g. range too large)."""
+
+    exit_code = 2

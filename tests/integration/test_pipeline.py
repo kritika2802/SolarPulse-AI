@@ -90,3 +90,24 @@ def test_cli_validate_process_report(tmp_path: Path) -> None:
         app, ["process", "--dataset", "synthetic_solar_fixture", "--quality-config", str(strict)]
     )
     assert g.exit_code == 9
+
+
+def test_cli_analyze_commands(tmp_path: Path) -> None:
+    runner = CliRunner()
+    fx = tmp_path / "fx"
+    for args in (
+        ["datasets", "generate-synthetic", "--out", str(fx), "--days", "10"],
+        ["datasets", "download", "synthetic_solar_fixture", "--from-dir", str(fx)],
+        ["ingest", "--source", "synthetic_solar_fixture"],
+        ["process", "--dataset", "synthetic_solar_fixture"],
+    ):
+        assert runner.invoke(app, args).exit_code == 0, args
+    # analyze commands default to the real dataset id; use the service directly via env-free call
+    bad = runner.invoke(app, ["analyze", "summary", "2020-06-02", "2020-06-01"])
+    assert bad.exit_code == 2 and "end_date" in bad.output
+    inj = runner.invoke(
+        app, ["analyze", "telemetry", "x' OR 1=1", "2020-05-20T00:00:00Z", "2020-05-21T00:00:00Z"]
+    )
+    assert inj.exit_code == 2
+    missing = runner.invoke(app, ["analyze", "summary", "2020-05-15", "2020-05-20"])
+    assert missing.exit_code == 7  # real dataset not processed in this isolated data root

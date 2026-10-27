@@ -281,5 +281,122 @@ def analyze_infer_longitude(
         _fail(exc)
 
 
+# ---------------------------------------------------------------- analytics services
+def _service(fn: Any, model: Any, **kwargs: Any) -> None:
+    """Validate inputs with the same Pydantic models the MCP tools will use, then call."""
+    from pydantic import ValidationError
+
+    from solarpulse.services.context import ServiceContext
+
+    try:
+        req = model.model_validate({k: v for k, v in kwargs.items() if v is not None})
+    except ValidationError as exc:
+        msgs = "; ".join(
+            f"{'.'.join(map(str, e['loc'])) or 'request'}: {e['msg']}" for e in exc.errors()
+        )
+        typer.secho(f"error: invalid arguments: {msgs}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(code=2) from None
+    try:
+        typer.echo(fn(ServiceContext.from_settings(), req).model_dump_json(indent=2))
+    except SolarPulseError as exc:
+        _fail(exc)
+
+
+@analyze_app.command("summary")
+def analyze_summary(start: str, end: str, asset: str | None = None) -> None:
+    """Energy summary (get_energy_summary)."""
+    from solarpulse.domain.models import EnergySummaryRequest
+    from solarpulse.services.energy_service import get_energy_summary
+
+    _service(
+        get_energy_summary, EnergySummaryRequest, start_date=start, end_date=end, asset_id=asset
+    )
+
+
+@analyze_app.command("telemetry")
+def analyze_telemetry(asset: str, start_utc: str, end_utc: str, limit: int = 20) -> None:
+    """Asset telemetry (get_asset_telemetry). Datetimes must include a zone, e.g. ...Z."""
+    from solarpulse.domain.models import TelemetryRequest
+    from solarpulse.services.energy_service import get_asset_telemetry
+
+    _service(
+        get_asset_telemetry,
+        TelemetryRequest,
+        asset_id=asset,
+        start_datetime_utc=start_utc,
+        end_datetime_utc=end_utc,
+        limit=limit,
+    )
+
+
+@analyze_app.command("anomalies")
+def analyze_anomalies(
+    start: str, end: str, asset: str | None = None, sensitivity: str = "medium"
+) -> None:
+    """Anomaly detection (detect_energy_anomalies)."""
+    from solarpulse.domain.models import AnomalyRequest
+    from solarpulse.services.energy_service import detect_energy_anomalies
+
+    _service(
+        detect_energy_anomalies,
+        AnomalyRequest,
+        start_date=start,
+        end_date=end,
+        asset_id=asset,
+        sensitivity=sensitivity,
+    )
+
+
+@analyze_app.command("compare")
+def analyze_compare(asset: str, start: str, end: str) -> None:
+    """Actual vs expected performance (compare_asset_performance)."""
+    from solarpulse.domain.models import ComparePerformanceRequest
+    from solarpulse.services.energy_service import compare_asset_performance
+
+    _service(
+        compare_asset_performance,
+        ComparePerformanceRequest,
+        asset_id=asset,
+        start_date=start,
+        end_date=end,
+    )
+
+
+@analyze_app.command("forecast")
+def analyze_forecast(asset: str, horizon: int = 1) -> None:
+    """Baseline forecast with backtest metrics (forecast_energy_generation)."""
+    from solarpulse.domain.models import ForecastRequest
+    from solarpulse.services.forecast_service import forecast_energy_generation
+
+    _service(
+        forecast_energy_generation, ForecastRequest, asset_id=asset, forecast_horizon_days=horizon
+    )
+
+
+@analyze_app.command("pipeline-health")
+def analyze_pipeline_health(pipeline_name: str | None = None, lookback_hours: int = 168) -> None:
+    """Pipeline run history and freshness (get_pipeline_health)."""
+    from solarpulse.domain.models import PipelineHealthRequest
+    from solarpulse.services.pipeline_service import get_pipeline_health
+
+    _service(
+        get_pipeline_health,
+        PipelineHealthRequest,
+        pipeline_name=pipeline_name,
+        lookback_hours=lookback_hours,
+    )
+
+
+@analyze_app.command("quality")
+def analyze_quality(start: str, end: str, asset: str | None = None) -> None:
+    """Data quality report (get_data_quality_report)."""
+    from solarpulse.domain.models import DataQualityRequest
+    from solarpulse.services.quality_service import get_data_quality_report
+
+    _service(
+        get_data_quality_report, DataQualityRequest, start_date=start, end_date=end, asset_id=asset
+    )
+
+
 if __name__ == "__main__":
     app()
