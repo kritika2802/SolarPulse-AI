@@ -33,10 +33,22 @@ _Last updated: 2026-10-27_
 - [x] `validate`, `process`, `report` commands; 99 tests passing
 - [ ] Optional: pre-registered clear-day filter for longitude inference
 
-## Milestone 2 — Analytics & forecasting (next)
-- [ ] Production summaries, asset performance comparison, anomaly detection baseline
-- [ ] Forecast baselines (persistence, rolling mean) with real evaluation metrics
-- [ ] Pipeline health service over `_metadata/pipeline_runs`
+## Milestone 2 — Analytics & forecasting ✅ (pending review; branch `feature/m2-analytics-forecasting`)
+- [x] Request/response models with enforced limits (future MCP schemas)
+- [x] GoldRepository: DuckDB, bound parameters, row caps, latest successful run only
+- [x] Asset registry (plants + inverters)
+- [x] Energy summary; asset performance comparison with trend + limitations
+- [x] Expected generation: irradiance x temperature model (plants), peer median (inverters)
+- [x] Anomaly detection: daily underperformance (merged), outages, drops, plant vs expected
+- [x] Forecasting baselines, rolling-origin evaluation, model selection on validation, intervals
+- [x] Pipeline health and data quality report services
+- [x] `analyze` CLI commands; 144 tests passing
+- [ ] Optional: inverter-level forecasting; weather-forecast features
+
+## Milestone 3 — First MCP server (next)
+- [ ] Official MCP Python SDK v2 server over STDIO
+- [ ] Tools: get_energy_summary, get_asset_telemetry, get_pipeline_health
+- [ ] Resources and prompts; protocol-level integration tests with the SDK client
 
 ## Later
-M2 analytics & forecasting · M3–4 MCP server · M5 AI client · M6 Azure · M7 deploy · M8 portfolio
+M3–4 MCP server · M5 AI client · M6 Azure · M7 deploy · M8 portfolio

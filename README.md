@@ -16,8 +16,13 @@ uv run solarpulse datasets profile solar_power_generation
 uv run solarpulse analyze infer-longitude solar_power_generation
 uv run solarpulse process --dataset solar_power_generation   # silver + gold + quality gate
 uv run solarpulse report  --dataset solar_power_generation
+
+# Analytics (the same services the MCP tools will call)
+uv run solarpulse analyze summary 2020-05-15 2020-06-17
+uv run solarpulse analyze anomalies 2020-05-15 2020-06-17 --asset 4135001
+uv run solarpulse analyze forecast 4135001 --horizon 3
 ```
 
 Raw Kaggle data is never committed (license: "Data files © Original Authors").
 See [docs/datasets.md](docs/datasets.md), [docs/data-ingestion.md](docs/data-ingestion.md),
-[docs/location-inference.md](docs/location-inference.md), [docs/data-pipeline.md](docs/data-pipeline.md), [docs/data-quality.md](docs/data-quality.md) and [docs/adr](docs/adr).
+[docs/location-inference.md](docs/location-inference.md), [docs/data-pipeline.md](docs/data-pipeline.md), [docs/data-quality.md](docs/data-quality.md), [docs/analytics.md](docs/analytics.md), [docs/forecasting-methodology.md](docs/forecasting-methodology.md) and [docs/adr](docs/adr).
