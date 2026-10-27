@@ -45,10 +45,18 @@ _Last updated: 2026-10-27_
 - [x] `analyze` CLI commands; 144 tests passing
 - [ ] Optional: inverter-level forecasting; weather-forecast features
 
-## Milestone 3 — First MCP server (next)
-- [ ] Official MCP Python SDK v2 server over STDIO
-- [ ] Tools: get_energy_summary, get_asset_telemetry, get_pipeline_health
-- [ ] Resources and prompts; protocol-level integration tests with the SDK client
+## Milestone 3 — First MCP server ✅ (pending review; branch `feature/m3-mcp-server`)
+- [x] Official SDK v2 `MCPServer` over STDIO (`solarpulse-mcp`, `python -m solarpulse.mcp_server`)
+- [x] Tools: get_energy_summary, get_asset_telemetry, get_pipeline_health (read-only annotations)
+- [x] Resources: data-dictionary, business-metrics, pipeline-catalog, forecasting-methodology, assets
+- [x] Prompts: analyze_solar_asset, summarize_pipeline_failures
+- [x] Contract tests via SDK Client + real STDIO subprocess test; 163 tests passing
+- [x] Example client config with placeholders; docs/mcp-explained.md
+
+## Milestone 4 — Complete MCP capabilities (next)
+- [ ] Tools: detect_energy_anomalies, forecast_energy_generation, get_data_quality_report, compare_asset_performance
+- [ ] Prompts: investigate_production_drop, evaluate_forecast_quality
+- [ ] Dataset observability tools (list_available_datasets, get_dataset_profile, ...)
 
 ## Later
-M3–4 MCP server · M5 AI client · M6 Azure · M7 deploy · M8 portfolio
+M4 complete MCP · M5 AI client · M6 Azure · M7 deploy · M8 portfolio

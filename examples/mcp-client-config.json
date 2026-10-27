@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "solarpulse": {
+      "command": "/ABSOLUTE/PATH/TO/uv",
+      "args": [
+        "--directory",
+        "/ABSOLUTE/PATH/TO/SolarPulse-AI",
+        "run",
+        "solarpulse-mcp"
+      ],
+      "env": {
+        "SOLARPULSE_DATA_ROOT": "/ABSOLUTE/PATH/TO/SolarPulse-AI/data",
+        "SOLARPULSE_DATASET_ID": "solar_power_generation",
+        "SOLARPULSE_LOG_LEVEL": "WARNING"
+      }
+    }
+  }
+}

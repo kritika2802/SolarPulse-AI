@@ -21,6 +21,9 @@ uv run solarpulse report  --dataset solar_power_generation
 uv run solarpulse analyze summary 2020-05-15 2020-06-17
 uv run solarpulse analyze anomalies 2020-05-15 2020-06-17 --asset 4135001
 uv run solarpulse analyze forecast 4135001 --horizon 3
+
+# MCP server (STDIO) — see docs/mcp-explained.md and examples/mcp-client-config.json
+uv run solarpulse-mcp
 ```
 
 Raw Kaggle data is never committed (license: "Data files © Original Authors").
