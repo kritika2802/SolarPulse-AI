@@ -41,3 +41,9 @@ class InferenceError(SolarPulseError):
     """An analytical inference could not be made with the available evidence."""
 
     exit_code = 8
+
+
+class QualityGateError(SolarPulseError):
+    """One or more non-heuristic data quality checks exceeded their error threshold."""
+
+    exit_code = 9

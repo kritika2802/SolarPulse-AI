@@ -21,14 +21,22 @@ _Last updated: 2026-10-27_
 - [x] Real-data profile reviewed; catalog updated (only official units + timezone unverified)
 - [x] Real-data longitude inference reviewed (~80°E both plants, inferred)
 
-## Milestone 1b — Silver & gold (next)
-- [ ] Typed silver tables, quality flags, quarantine
-- [ ] Plant 1 DC_POWER ÷10 correction column (original kept); TOTAL_YIELD flagged unreliable (P2)
-- [ ] DAILY_YIELD-vs-AC-integral and midnight-reset checks in the profiler/validator
-- [ ] Optional: pre-registered clear-day filter for longitude inference, validated on synthetic clouds
-- [ ] Generation ↔ weather join (plant + timestamp, cardinality-checked)
-- [ ] Gold daily plant/inverter metrics, feature tables
-- [ ] `validate`, `process`, `report` commands
+## Milestone 1b — Silver & gold ✅ (pending review)
+- [x] Typed silver tables with lineage (source file, CSV line, ingestion run), ts_local + ts_utc
+- [x] Quarantine with reasons; row conservation asserted
+- [x] Data-driven DC scale correction (Plant 1 ÷10), raw retained
+- [x] Flags: negative power, AC>DC, DAILY_YIELD carryover/decrease, TOTAL_YIELD unreliable, weather bounds
+- [x] Configurable thresholds (physical / structural / heuristic) + quality gate (exit 9)
+- [x] m:1 generation↔weather join with cardinality guard
+- [x] Gold: daily inverter/plant, interval features, correlation, anomaly features, forecasting features
+- [x] Pipeline run metadata; idempotent byte-identical reruns
+- [x] `validate`, `process`, `report` commands; 99 tests passing
+- [ ] Optional: pre-registered clear-day filter for longitude inference
+
+## Milestone 2 — Analytics & forecasting (next)
+- [ ] Production summaries, asset performance comparison, anomaly detection baseline
+- [ ] Forecast baselines (persistence, rolling mean) with real evaluation metrics
+- [ ] Pipeline health service over `_metadata/pipeline_runs`
 
 ## Later
 M2 analytics & forecasting · M3–4 MCP server · M5 AI client · M6 Azure · M7 deploy · M8 portfolio

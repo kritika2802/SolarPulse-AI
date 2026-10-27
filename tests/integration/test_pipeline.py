@@ -1,0 +1,92 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from solarpulse.catalog.models import DatasetEntry
+from solarpulse.cli import app
+from solarpulse.domain.exceptions import QualityGateError
+from solarpulse.ingestion.landing import download_dataset, ingest_to_bronze
+from solarpulse.ingestion.sources.kaggle_source import LocalDirectorySource
+from solarpulse.processing.pipeline import (
+    PipelineStatus,
+    list_pipeline_runs,
+    read_table,
+    run_pipeline,
+)
+from solarpulse.processing.quality_config import QualityConfig, Threshold
+from solarpulse.storage.local_storage import LocalStorage
+
+pytestmark = pytest.mark.integration
+
+
+@pytest.fixture
+def bronze(
+    storage: LocalStorage, synthetic_entry: DatasetEntry, synthetic_dir: Path
+) -> LocalStorage:
+    download_dataset(synthetic_entry, LocalDirectorySource(synthetic_dir), storage)
+    ingest_to_bronze(synthetic_entry, storage)
+    return storage
+
+
+def test_full_pipeline_on_synthetic(bronze: LocalStorage, synthetic_entry: DatasetEntry) -> None:
+    run = run_pipeline(synthetic_entry, bronze)
+    assert run.status is PipelineStatus.SUCCEEDED_WITH_WARNINGS
+    tables = {(o.layer, o.table) for o in run.outputs}
+    assert ("gold", "forecasting_features") in tables and ("silver", "telemetry_joined") in tables
+    # 2 exact duplicates per generation file were injected -> quarantined, not silently dropped.
+    assert run.records_quarantined == 4
+    assert run.records_written + run.records_quarantined == run.records_read
+    gen = read_table(
+        bronze, "silver", synthetic_entry.dataset_id, "generation", run.ingestion_run_id or ""
+    )
+    p1 = gen.filter(gen["plant_label"] == "plant_1")
+    assert p1["dq_dc_scale_corrected"].all()
+    ratio = (p1["dc_power_kw"] / p1["ac_power_kw"]).drop_nans().drop_nulls().median()
+    assert ratio == pytest.approx(1.03, rel=0.01)
+
+
+def test_rerun_is_idempotent(bronze: LocalStorage, synthetic_entry: DatasetEntry) -> None:
+    first = {o.key: o.sha256 for o in run_pipeline(synthetic_entry, bronze).outputs}
+    second = {o.key: o.sha256 for o in run_pipeline(synthetic_entry, bronze).outputs}
+    assert first == second
+    assert len(list_pipeline_runs(bronze, synthetic_entry.dataset_id)) == 2
+
+
+def test_quality_gate_blocks_gold(bronze: LocalStorage, synthetic_entry: DatasetEntry) -> None:
+    strict = QualityConfig(
+        thresholds={"quarantined_rows": Threshold(warn_fraction=0, error_fraction=0)}
+    )
+    with pytest.raises(QualityGateError):
+        run_pipeline(synthetic_entry, bronze, strict)
+    assert not bronze.list_keys("gold")
+    (run,) = list_pipeline_runs(bronze, synthetic_entry.dataset_id)
+    assert run.status is PipelineStatus.FAILED and run.error_category == "QualityGateError"
+
+
+def test_cli_validate_process_report(tmp_path: Path) -> None:
+    runner = CliRunner()
+    fx = tmp_path / "fx"
+    for args in (
+        ["datasets", "generate-synthetic", "--out", str(fx)],
+        ["datasets", "download", "synthetic_solar_fixture", "--from-dir", str(fx)],
+        ["ingest", "--source", "synthetic_solar_fixture"],
+    ):
+        assert runner.invoke(app, args).exit_code == 0
+    assert runner.invoke(app, ["report", "--dataset", "synthetic_solar_fixture"]).exit_code == 7
+    v = runner.invoke(app, ["validate", "--dataset", "synthetic_solar_fixture"])
+    assert v.exit_code == 0 and "gold" not in v.stdout
+    p = runner.invoke(app, ["process", "--dataset", "synthetic_solar_fixture"])
+    assert p.exit_code == 0 and "forecasting_features" in p.stdout
+    r = runner.invoke(app, ["report", "--dataset", "synthetic_solar_fixture"])
+    assert r.exit_code == 0 and "## Quality checks" in r.stdout and "DC scale decisions" in r.stdout
+    strict = tmp_path / "strict.yaml"
+    strict.write_text(
+        "thresholds:\n  quarantined_rows:\n    warn_fraction: 0\n    error_fraction: 0\n"
+    )
+    g = runner.invoke(
+        app, ["process", "--dataset", "synthetic_solar_fixture", "--quality-config", str(strict)]
+    )
+    assert g.exit_code == 9

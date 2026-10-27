@@ -93,6 +93,14 @@ class DatasetEntry(_Strict):
     download_instructions: str
     downloadable_via_cli: bool = False
     files: list[ExpectedFile] = Field(default_factory=list)
+    timestamp_utc_offset_hours: float | None = Field(
+        default=None,
+        ge=-12,
+        le=14,
+        description="Offset of the source's naive timestamps from UTC (an assumption if the "
+        "publisher does not state it; see timestamp_timezone_note).",
+    )
+    timestamp_timezone_note: str | None = None
     verification: Verification
 
     @field_validator("dataset_id")

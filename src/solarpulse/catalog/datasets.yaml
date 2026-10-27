@@ -44,6 +44,10 @@ datasets:
       Authenticate the Kaggle CLI (e.g. `kaggle auth login`), then run
       `uv run solarpulse datasets download solar_power_generation`.
     downloadable_via_cli: true
+    timestamp_utc_offset_hours: 5.5
+    timestamp_timezone_note: >-
+      ASSUMPTION: naive timestamps are India Standard Time (UTC+5:30, single national zone, no
+      DST). Not stated by the publisher. Consistent with the inferred ~80°E solar noon.
     files:
       - name: Plant_1_Generation_Data.csv
         role: generation
@@ -150,6 +154,8 @@ datasets:
     access_requirements: none
     known_limitations: [Clear-sky physics only; not representative of real plant behaviour.]
     intended_use: Unit/integration tests, offline demos, fault-injection scenarios.
+    timestamp_utc_offset_hours: 5.5
+    timestamp_timezone_note: Synthetic data generated on a UTC+5:30 clock.
     download_instructions: >-
       `uv run solarpulse datasets generate-synthetic` then
       `uv run solarpulse datasets download synthetic_solar_fixture --from-dir data/fixtures/synthetic_solar_fixture`

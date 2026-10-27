@@ -2,7 +2,7 @@
 
 Exit codes: 0 ok · 1 unexpected error · 2 usage error · 3 unknown dataset ·
 4 missing credentials · 5 download failed · 6 integrity error · 7 data not available ·
-8 inference not possible.
+8 inference not possible · 9 quality gate failed.
 """
 
 from __future__ import annotations
@@ -177,6 +177,73 @@ def generate_synthetic(
 
     written = generate_kaggle_like(out, FixtureSpec(seed=seed, days=days))
     typer.echo(f"SYNTHETIC fixture written ({len(written)} files) to {out}")
+
+
+def _quality_config(path: Path | None) -> Any:
+    from solarpulse.processing.quality_config import load_quality_config
+
+    return load_quality_config(path)
+
+
+def _print_run(run: Any) -> None:
+    typer.echo(
+        f"pipeline_run={run.pipeline_run_id} status={run.status.value} "
+        f"read={run.records_read} silver={run.records_written} "
+        f"quarantined={run.records_quarantined} checks={run.quality_summary}"
+    )
+    for o in run.outputs:
+        typer.echo(f"  {o.layer:<6} {o.table:<32} rows={o.rows}")
+
+
+QualityOpt = Annotated[
+    Path | None, typer.Option("--quality-config", help="YAML overriding quality thresholds")
+]
+
+
+@app.command("validate")
+def validate(
+    dataset: Annotated[str, typer.Option("--dataset")], quality_config: QualityOpt = None
+) -> None:
+    """Bronze -> silver with quality checks (exit 9 if the quality gate fails)."""
+    from solarpulse.processing.pipeline import run_pipeline
+
+    try:
+        run = run_pipeline(
+            _entry(dataset), _storage(), _quality_config(quality_config), stages=("silver",)
+        )
+        _print_run(run)
+    except SolarPulseError as exc:
+        _fail(exc)
+
+
+@app.command("process")
+def process(
+    dataset: Annotated[str, typer.Option("--dataset")], quality_config: QualityOpt = None
+) -> None:
+    """Bronze -> silver -> gold (gold is only published if the quality gate passes)."""
+    from solarpulse.processing.pipeline import run_pipeline
+
+    try:
+        run = run_pipeline(_entry(dataset), _storage(), _quality_config(quality_config))
+        _print_run(run)
+    except SolarPulseError as exc:
+        _fail(exc)
+
+
+@app.command("report")
+def report(dataset: Annotated[str, typer.Option("--dataset")]) -> None:
+    """Render the latest quality/pipeline report (Markdown) and store it with the metadata."""
+    from solarpulse.processing.report import build_report
+
+    try:
+        storage = _storage()
+        _entry(dataset)
+        md, summary = build_report(storage, dataset)
+        ir = summary["pipeline_run"]["ingestion_run_id"]
+        storage.write_bytes(f"_metadata/reports/{dataset}/{ir}/report.md", md.encode())
+        typer.echo(md)
+    except SolarPulseError as exc:
+        _fail(exc)
 
 
 @analyze_app.command("infer-longitude")
