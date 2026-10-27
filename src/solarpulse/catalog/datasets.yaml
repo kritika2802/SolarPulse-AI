@@ -1,0 +1,169 @@
+# SolarPulse AI dataset catalog.
+# Rule: never record a fact here that was not verified. Unverified facts are listed under
+# verification.unverified_fields and must be confirmed by `solarpulse datasets profile`.
+version: 1
+datasets:
+  - dataset_id: solar_power_generation
+    name: Solar Power Generation Data
+    publisher: Ani Kannal (Kaggle user anikannal)
+    source_type: kaggle_dataset
+    source_url: https://www.kaggle.com/datasets/anikannal/solar-power-generation-data
+    kaggle_ref: anikannal/solar-power-generation-data
+    description: >-
+      Generation (per inverter) and weather-sensor (plant level, single sensor array)
+      data gathered at two solar power plants in India over a 34-day period.
+    categories: [inverter_generation, plant_weather_sensor]
+    measurement_types: [dc_power, ac_power, daily_yield, total_yield,
+                        ambient_temperature, module_temperature, irradiation]
+    time_resolution: 15 minutes (to be confirmed by profiling)
+    time_coverage: 34 days in 2020 (exact range to be confirmed by profiling)
+    geographic_coverage: >-
+      India (country level only). No state, city, coordinates or timezone published.
+      Longitude may be inferred from data — see docs/location-inference.md.
+    file_formats: [csv]
+    approx_download_bytes: 11233523
+    license: Data files © Original Authors
+    redistribution_permitted: false
+    attribution: >-
+      "Solar Power Generation Data" by Ani Kannal, Kaggle,
+      https://www.kaggle.com/datasets/anikannal/solar-power-generation-data
+    access_requirements: Kaggle account and API credentials (any supported Kaggle CLI auth method).
+    known_limitations:
+      - Only 34 days; too short for seasonal forecasting.
+      - No plant coordinates, capacity, or timezone metadata.
+      - Units of power/irradiation are not documented by the publisher.
+      - Community analyses report day-first timestamps in Plant 1 that are easily misparsed.
+    intended_use: >-
+      Primary real dataset for bronze/silver/gold pipeline, data quality, anomaly
+      detection, inverter comparison and short-horizon forecasting baselines.
+    download_instructions: >-
+      Authenticate the Kaggle CLI (e.g. `kaggle auth login`), then run
+      `uv run solarpulse datasets download solar_power_generation`.
+    downloadable_via_cli: true
+    files:
+      - name: Plant_1_Generation_Data.csv
+        role: generation
+        plant_label: plant_1
+        size_bytes: 4839076
+        expected_columns: [DATE_TIME, PLANT_ID, SOURCE_KEY, DC_POWER, AC_POWER, DAILY_YIELD, TOTAL_YIELD]
+      - name: Plant_1_Weather_Sensor_Data.csv
+        role: weather_sensor
+        plant_label: plant_1
+        size_bytes: 287847
+        expected_columns: [DATE_TIME, PLANT_ID, SOURCE_KEY, AMBIENT_TEMPERATURE, MODULE_TEMPERATURE, IRRADIATION]
+      - name: Plant_2_Generation_Data.csv
+        role: generation
+        plant_label: plant_2
+        size_bytes: 5805157
+        expected_columns: [DATE_TIME, PLANT_ID, SOURCE_KEY, DC_POWER, AC_POWER, DAILY_YIELD, TOTAL_YIELD]
+      - name: Plant_2_Weather_Sensor_Data.csv
+        role: weather_sensor
+        plant_label: plant_2
+        size_bytes: 301443
+        expected_columns: [DATE_TIME, PLANT_ID, SOURCE_KEY, AMBIENT_TEMPERATURE, MODULE_TEMPERATURE, IRRADIATION]
+    verification:
+      status: partially_verified
+      verified_on: 2026-10-27
+      method: Kaggle public API (datasets/view and datasets/list endpoints).
+      unverified_fields: [columns, time_coverage, time_resolution, units, timezone]
+
+  - dataset_id: short_term_solar_forecasting
+    name: Short-term solar power forecasting (Kaggle competition)
+    publisher: Kaggle competition host (not verified)
+    source_type: kaggle_competition
+    source_url: https://www.kaggle.com/competitions/short-term-solar-power-forecasting/data
+    kaggle_ref: short-term-solar-power-forecasting
+    description: Competition using the "DKA solar dataset" to forecast short-term PV power.
+    categories: [long_duration_pv_generation]
+    license: Competition rules (must be accepted on Kaggle; not verified)
+    redistribution_permitted: null
+    attribution: To be confirmed from competition rules.
+    access_requirements: Kaggle sign-in and acceptance of competition rules; file listing requires auth.
+    known_limitations: [File list, schema and license not verified.]
+    intended_use: Candidate long-duration forecasting dataset (later milestone).
+    download_instructions: Accept rules on Kaggle first. CLI download not enabled yet.
+    downloadable_via_cli: false
+    verification:
+      status: unverified
+      verified_on: 2026-10-27
+      method: Public competition page metadata only.
+      unverified_fields: [files, columns, license, time_coverage, publisher]
+
+  - dataset_id: open_meteo_historical
+    name: Open-Meteo Historical Weather API
+    publisher: Open-Meteo
+    source_type: http_api
+    source_url: https://open-meteo.com/en/docs/historical-weather-api
+    description: >-
+      Reanalysis-based historical weather (ERA5, ERA5-Land, ECMWF IFS) via
+      https://archive-api.open-meteo.com/v1/archive.
+    categories: [irradiance, meteorological_observations]
+    measurement_types: [shortwave_radiation, direct_normal_irradiance, diffuse_radiation, temperature_2m]
+    time_resolution: hourly (radiation = preceding-hour mean)
+    time_coverage: ERA5 1940-present; ERA5-Land 1950-present; IFS 2017-present
+    geographic_coverage: Global (ERA5 ~25 km, ERA5-Land ~11 km, IFS ~9 km)
+    file_formats: [json, csv]
+    license: CC BY 4.0 (data); free tier for non-commercial use only
+    redistribution_permitted: true
+    attribution: Weather data by Open-Meteo.com (CC BY 4.0); indicate any changes made.
+    access_requirements: No key for non-commercial use (600/min, 5000/h, 10000/day).
+    known_limitations:
+      - Reanalysis, not on-site measurement; grid-cell averages.
+      - Requires coordinates; Kaggle plant coordinates are not published.
+    intended_use: Optional enrichment, kept separate from plant sensor data.
+    download_instructions: Not enabled yet (later milestone).
+    verification:
+      status: partially_verified
+      verified_on: 2026-10-27
+      method: Official docs and pricing pages.
+      unverified_fields: [exact_variable_availability_per_model]
+
+  - dataset_id: synthetic_solar_fixture
+    name: SYNTHETIC Kaggle-layout solar fixture (not real data)
+    publisher: SolarPulse AI (generated)
+    source_type: local_file
+    source_url: https://github.com/kritika2802/SolarPulse-AI
+    description: >-
+      Deterministic synthetic data in the same file layout as solar_power_generation, with
+      injected faults and known ground truth (plant longitude). For tests and demos only.
+    categories: [synthetic_test_data]
+    measurement_types: [dc_power, ac_power, daily_yield, total_yield,
+                        ambient_temperature, module_temperature, irradiation]
+    time_resolution: 15 minutes
+    time_coverage: configurable (default 8 days from 2020-05-15)
+    geographic_coverage: fictional plants at configured coordinates
+    file_formats: [csv]
+    license: MIT (same as repository)
+    redistribution_permitted: true
+    attribution: Generated by solarpulse.ingestion.synthetic_generator
+    access_requirements: none
+    known_limitations: [Clear-sky physics only; not representative of real plant behaviour.]
+    intended_use: Unit/integration tests, offline demos, fault-injection scenarios.
+    download_instructions: >-
+      `uv run solarpulse datasets generate-synthetic` then
+      `uv run solarpulse datasets download synthetic_solar_fixture --from-dir data/fixtures/synthetic_solar_fixture`
+    files:
+      - name: Plant_1_Generation_Data.csv
+        role: generation
+        plant_label: plant_1
+        expected_columns: [DATE_TIME, PLANT_ID, SOURCE_KEY, DC_POWER, AC_POWER, DAILY_YIELD, TOTAL_YIELD]
+        columns_verified: true
+      - name: Plant_1_Weather_Sensor_Data.csv
+        role: weather_sensor
+        plant_label: plant_1
+        expected_columns: [DATE_TIME, PLANT_ID, SOURCE_KEY, AMBIENT_TEMPERATURE, MODULE_TEMPERATURE, IRRADIATION]
+        columns_verified: true
+      - name: Plant_2_Generation_Data.csv
+        role: generation
+        plant_label: plant_2
+        expected_columns: [DATE_TIME, PLANT_ID, SOURCE_KEY, DC_POWER, AC_POWER, DAILY_YIELD, TOTAL_YIELD]
+        columns_verified: true
+      - name: Plant_2_Weather_Sensor_Data.csv
+        role: weather_sensor
+        plant_label: plant_2
+        expected_columns: [DATE_TIME, PLANT_ID, SOURCE_KEY, AMBIENT_TEMPERATURE, MODULE_TEMPERATURE, IRRADIATION]
+        columns_verified: true
+    verification:
+      status: verified
+      verified_on: 2026-10-27
+      method: Generated by code in this repository.

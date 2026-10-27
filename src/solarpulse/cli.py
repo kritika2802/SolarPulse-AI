@@ -1,0 +1,218 @@
+"""SolarPulse command-line interface.
+
+Exit codes: 0 ok · 1 unexpected error · 2 usage error · 3 unknown dataset ·
+4 missing credentials · 5 download failed · 6 integrity error · 7 data not available ·
+8 inference not possible.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from pathlib import Path
+from typing import Annotated, Any
+
+import typer
+
+from solarpulse.catalog.models import DatasetEntry, load_catalog
+from solarpulse.config.settings import get_settings
+from solarpulse.domain.exceptions import SolarPulseError
+from solarpulse.ingestion.landing import (
+    download_dataset,
+    ingest_to_bronze,
+    latest_bronze_files,
+    list_ingestion_runs,
+)
+from solarpulse.ingestion.manifests import utc_now
+from solarpulse.ingestion.sources.base import AcquisitionSource
+from solarpulse.ingestion.sources.kaggle_source import KaggleDatasetSource, LocalDirectorySource
+from solarpulse.logging_config import configure_logging
+from solarpulse.storage.local_storage import LocalStorage
+
+app = typer.Typer(help="SolarPulse AI data platform CLI.", no_args_is_help=True)
+datasets_app = typer.Typer(help="Discover, download and profile datasets.", no_args_is_help=True)
+analyze_app = typer.Typer(help="Analytical inferences over ingested data.", no_args_is_help=True)
+app.add_typer(datasets_app, name="datasets")
+app.add_typer(analyze_app, name="analyze")
+
+logger = logging.getLogger("solarpulse.cli")
+
+
+def _storage() -> LocalStorage:
+    return LocalStorage(get_settings().data_root)
+
+
+def _entry(dataset_id: str) -> DatasetEntry:
+    return load_catalog().get(dataset_id)
+
+
+def _echo_json(obj: Any) -> None:
+    typer.echo(json.dumps(obj, indent=2, default=str))
+
+
+def _fail(exc: SolarPulseError) -> None:
+    typer.secho(f"error: {exc}", err=True, fg=typer.colors.RED)
+    raise typer.Exit(code=exc.exit_code)
+
+
+@app.callback()
+def _main() -> None:
+    s = get_settings()
+    configure_logging(s.log_level, s.log_format)
+
+
+@datasets_app.command("list")
+def datasets_list() -> None:
+    """List catalogued datasets with verification and access status."""
+    for d in load_catalog().datasets:
+        typer.echo(
+            f"{d.dataset_id:<30} {d.source_type.value:<20} "
+            f"verification={d.verification.status.value:<20}"
+            f" cli_download={'yes' if d.downloadable_via_cli else 'no'}"
+        )
+
+
+@datasets_app.command("inspect")
+def datasets_inspect(dataset_id: str) -> None:
+    """Show catalog metadata plus local download/ingestion status."""
+    try:
+        entry = _entry(dataset_id)
+        runs = list_ingestion_runs(_storage(), dataset_id)
+        _echo_json(
+            {
+                "catalog": entry.model_dump(mode="json"),
+                "local_ingestion_runs": [
+                    r.model_dump(
+                        mode="json",
+                        include={
+                            "ingestion_run_id",
+                            "status",
+                            "started_at_utc",
+                            "dataset_fingerprint",
+                            "error_message",
+                        },
+                    )
+                    for r in runs
+                ],
+            }
+        )
+    except SolarPulseError as exc:
+        _fail(exc)
+
+
+@datasets_app.command("download")
+def datasets_download(
+    dataset_id: str,
+    from_dir: Annotated[
+        Path | None,
+        typer.Option(help="Import manually downloaded files from this folder instead of Kaggle."),
+    ] = None,
+) -> None:
+    """Explicitly download a dataset into raw/ (never runs implicitly)."""
+    s = get_settings()
+    try:
+        entry = _entry(dataset_id)
+        source: AcquisitionSource = (
+            LocalDirectorySource(from_dir, s.max_download_bytes)
+            if from_dir
+            else KaggleDatasetSource(s.download_timeout_seconds, s.max_download_bytes)
+        )
+        manifest = download_dataset(entry, source, _storage())
+        _echo_json(manifest.model_dump(mode="json"))
+    except SolarPulseError as exc:
+        _fail(exc)
+
+
+@app.command("ingest")
+def ingest(source: Annotated[str, typer.Option("--source", help="Dataset id")]) -> None:
+    """Copy the latest complete download into bronze with checksums and lineage."""
+    try:
+        run = ingest_to_bronze(_entry(source), _storage())
+        _echo_json(run.model_dump(mode="json"))
+    except SolarPulseError as exc:
+        _fail(exc)
+
+
+@datasets_app.command("profile")
+def datasets_profile(dataset_id: str) -> None:
+    """Profile the latest bronze files; writes JSON + Markdown under _metadata/profiles."""
+    from solarpulse.processing.profiling import profile_dataset, render_markdown
+
+    try:
+        storage = _storage()
+        entry = _entry(dataset_id)
+        run, keys = latest_bronze_files(storage, dataset_id)
+        paths = {name: storage.local_path(k) for name, k in keys.items()}
+        profile = profile_dataset(
+            entry, {n: p for n, p in paths.items() if p}, run.ingestion_run_id
+        )
+        prefix = f"_metadata/profiles/{dataset_id}/{run.ingestion_run_id}"
+        storage.write_bytes(
+            f"{prefix}/profile.json", json.dumps(profile, indent=2, default=str).encode()
+        )
+        storage.write_bytes(f"{prefix}/profile.md", render_markdown(profile).encode())
+        typer.echo(f"profile written to {s_root()}/{prefix}/profile.(json|md)")
+        for f in profile["files"]:
+            typer.echo(f"- {f['file_name']}: {f['row_count']} rows; findings: {len(f['findings'])}")
+            for finding in f["findings"]:
+                typer.echo(f"    * {finding}")
+    except SolarPulseError as exc:
+        _fail(exc)
+
+
+def s_root() -> Path:
+    return get_settings().data_root
+
+
+@datasets_app.command("generate-synthetic")
+def generate_synthetic(
+    out: Annotated[Path, typer.Option(help="Output folder")] = Path(
+        "data/fixtures/synthetic_solar_fixture"
+    ),
+    seed: int = 42,
+    days: Annotated[int, typer.Option(min=3, max=60)] = 8,
+) -> None:
+    """Generate the labelled SYNTHETIC Kaggle-layout fixture."""
+    from solarpulse.ingestion.synthetic_generator import FixtureSpec, generate_kaggle_like
+
+    written = generate_kaggle_like(out, FixtureSpec(seed=seed, days=days))
+    typer.echo(f"SYNTHETIC fixture written ({len(written)} files) to {out}")
+
+
+@analyze_app.command("infer-longitude")
+def analyze_infer_longitude(
+    dataset_id: str,
+    utc_offset_hours: Annotated[float, typer.Option(min=-12, max=14)] = 5.5,
+) -> None:
+    """Infer each plant's longitude from solar-noon timing (labelled 'inferred')."""
+    from solarpulse.analytics.location_inference import infer_plant_longitudes
+
+    try:
+        storage = _storage()
+        entry = _entry(dataset_id)
+        run, keys = latest_bronze_files(storage, dataset_id)
+        paths = {n: p for n, k in keys.items() if (p := storage.local_path(k))}
+        results = infer_plant_longitudes(entry, paths, utc_offset_hours)
+        payload = {
+            "dataset_id": dataset_id,
+            "ingestion_run_id": run.ingestion_run_id,
+            "computed_at_utc": utc_now().isoformat(),
+            "plants": results,
+        }
+        key = f"_metadata/location_inference/{dataset_id}/{run.ingestion_run_id}.json"
+        storage.write_bytes(key, json.dumps(payload, indent=2, default=str).encode())
+        for r in results:
+            typer.echo(
+                f"{r['plant_label']}: longitude ≈ {r['longitude_deg']}°E (inferred) "
+                f"± {r['statistical_uncertainty_deg']}° stat, ± {r['systematic_uncertainty_deg']}° "
+                f"systematic; conservative ± {r['conservative_bound_deg']}°; "
+                f"days used {r['n_days_used']}/{r['n_days_total']}; "
+                f"cross-check {r['cross_check_longitude_deg']}°"
+            )
+        typer.echo(f"details: {s_root()}/{key}")
+    except SolarPulseError as exc:
+        _fail(exc)
+
+
+if __name__ == "__main__":
+    app()

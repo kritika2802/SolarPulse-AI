@@ -1,2 +1,21 @@
 # SolarPulse-AI
 An Azure-powered renewable energy intelligence platform with an MCP server for AI-driven data exploration, forecasting, and pipeline monitoring.
+
+> Status: early development — see [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+
+## Quick start (local, no cloud required)
+
+```bash
+uv sync --all-extras                 # Python 3.12 + pinned deps from uv.lock
+uv run pytest                        # offline tests on labelled SYNTHETIC fixtures
+
+# Real data (explicit download; requires Kaggle auth, e.g. `uv run kaggle auth login`)
+uv run solarpulse datasets download solar_power_generation
+uv run solarpulse ingest --source solar_power_generation
+uv run solarpulse datasets profile solar_power_generation
+uv run solarpulse analyze infer-longitude solar_power_generation
+```
+
+Raw Kaggle data is never committed (license: "Data files © Original Authors").
+See [docs/datasets.md](docs/datasets.md), [docs/data-ingestion.md](docs/data-ingestion.md),
+[docs/location-inference.md](docs/location-inference.md) and [docs/adr](docs/adr).
