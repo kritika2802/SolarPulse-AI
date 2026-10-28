@@ -111,3 +111,14 @@ def test_cli_analyze_commands(tmp_path: Path) -> None:
     assert inj.exit_code == 2
     missing = runner.invoke(app, ["analyze", "summary", "2020-05-15", "2020-05-20"])
     assert missing.exit_code == 7  # real dataset not processed in this isolated data root
+
+
+def test_cli_agent_guards(monkeypatch: pytest.MonkeyPatch) -> None:
+    runner = CliRunner()
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    r = runner.invoke(app, ["agent", "ask", "How much energy?"])
+    assert r.exit_code == 4 and "ANTHROPIC_API_KEY" in r.output
+    r = runner.invoke(app, ["agent", "demo", "--scenario", "nope"])
+    assert r.exit_code == 2
+    r = runner.invoke(app, ["agent", "ask", "x" * 2001])
+    assert r.exit_code == 2

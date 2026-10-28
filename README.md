@@ -24,6 +24,9 @@ uv run solarpulse analyze forecast 4135001 --horizon 3
 
 # MCP server (STDIO) — see docs/mcp-explained.md and examples/mcp-client-config.json
 uv run solarpulse-mcp
+
+# AI client over MCP (deterministic demo needs no API key) — see docs/ai-client-integration.md
+uv run solarpulse agent demo
 ```
 
 Raw Kaggle data is never committed (license: "Data files © Original Authors").

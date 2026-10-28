@@ -33,7 +33,11 @@ app = typer.Typer(help="SolarPulse AI data platform CLI.", no_args_is_help=True)
 datasets_app = typer.Typer(help="Discover, download and profile datasets.", no_args_is_help=True)
 analyze_app = typer.Typer(help="Analytical inferences over ingested data.", no_args_is_help=True)
 app.add_typer(datasets_app, name="datasets")
+agent_app = typer.Typer(
+    help="AI client integration over MCP (separate process).", no_args_is_help=True
+)
 app.add_typer(analyze_app, name="analyze")
+app.add_typer(agent_app, name="agent")
 
 logger = logging.getLogger("solarpulse.cli")
 
@@ -390,6 +394,68 @@ def analyze_quality(start: str, end: str, asset: str | None = None) -> None:
     _service(
         get_data_quality_report, DataQualityRequest, start_date=start, end_date=end, asset_id=asset
     )
+
+
+# ---------------------------------------------------------------- agent (MCP client)
+def _run_agent_cli(question: str, llm: Any, max_tool_calls: int, as_json: bool) -> None:
+    import anyio
+
+    from solarpulse.agent.loop import AgentLimits, render, run_agent
+    from solarpulse.agent.mcp_session import connect_stdio
+
+    s = get_settings()
+
+    async def main() -> Any:
+        async with connect_stdio(s.data_root, s.dataset_id) as client:
+            return await run_agent(
+                question, llm, client, AgentLimits(max_tool_calls=max_tool_calls)
+            )
+
+    result = anyio.run(main)
+    typer.echo(json.dumps(result.to_dict(), indent=2, default=str) if as_json else render(result))
+
+
+@agent_app.command("demo")
+def agent_demo(
+    scenario: Annotated[str, typer.Option(help="Scenario name or 'all'")] = "all",
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Deterministic, credential-free demo: fixed tool plans over the real MCP protocol."""
+    from solarpulse.agent.demo import SCENARIOS
+
+    names = list(SCENARIOS) if scenario == "all" else [scenario]
+    unknown = [n for n in names if n not in SCENARIOS]
+    if unknown:
+        typer.secho(
+            f"error: unknown scenario {unknown}; choose from {list(SCENARIOS)}",
+            err=True,
+            fg=typer.colors.RED,
+        )
+        raise typer.Exit(code=2)
+    for n in names:
+        sc = SCENARIOS[n]
+        _run_agent_cli(sc.question, sc.build(get_settings().dataset_id), 8, as_json)
+
+
+@agent_app.command("ask")
+def agent_ask(
+    question: Annotated[str, typer.Argument(help="Natural-language question")],
+    max_tool_calls: Annotated[int, typer.Option(min=1, max=20)] = 8,
+    model: Annotated[str | None, typer.Option(help="Overrides SOLARPULSE_AGENT_MODEL")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Ask Claude a question; it may use the SolarPulse MCP tools (needs ANTHROPIC_API_KEY)."""
+    from solarpulse.agent.llm import AnthropicLLM, LLMConfigurationError
+
+    if len(question) > 2000:
+        typer.secho("error: question too long (max 2000 characters)", err=True, fg=typer.colors.RED)
+        raise typer.Exit(code=2)
+    try:
+        llm = AnthropicLLM(model=model)
+    except LLMConfigurationError as exc:
+        typer.secho(f"error: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(code=4) from None
+    _run_agent_cli(question, llm, max_tool_calls, as_json)
 
 
 if __name__ == "__main__":

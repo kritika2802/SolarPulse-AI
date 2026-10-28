@@ -61,9 +61,17 @@ _Last updated: 2026-10-27_
 - [x] Storage failures mapped to safe errors (corrupt/missing Parquet)
 - [x] Real example calls in docs/mcp-tool-examples.md (script-generated); 185 tests passing
 
-## Milestone 5 — AI client integration (next)
-- [ ] Connect a desktop MCP client; natural-language questions; multi-step investigations
-- [ ] Optional LLM agent separated from the server; deterministic demo without credentials
+## Milestone 5 — AI client integration ✅ (pending review; branch `feature/m5-ai-client`)
+- [x] `solarpulse.agent`: separate MCP client (STDIO subprocess), no business-logic imports (tested)
+- [x] Agent loop: read-only allowlist, budgets, truncation, untrusted-data wrapping, code-generated Evidence
+- [x] Optional Claude adapter (`anthropic` 2.3.0, `agent` extra); key only from environment
+- [x] Deterministic demo (4 scenarios) over real MCP; transcript in docs/agent-demo-transcript.md
+- [x] Desktop client guide; 202 tests passing (+1 live-LLM test skipped without a key)
+- [ ] Live run with a real model (needs the user's API key) and a desktop-client session
+
+## Milestone 6 — Azure integration (next)
+- [ ] ADLS Gen2 storage adapter (managed identity), Event Hubs example, Databricks example, ADX/KQL
+- [ ] Cost estimate and approval before any resource is created
 
 ## Later
 M5 AI client · M6 Azure · M7 deploy · M8 portfolio
