@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -122,3 +123,49 @@ def test_cli_agent_guards(monkeypatch: pytest.MonkeyPatch) -> None:
     assert r.exit_code == 2
     r = runner.invoke(app, ["agent", "ask", "x" * 2001])
     assert r.exit_code == 2
+
+
+def test_cli_stream_replay_and_land(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from solarpulse.config.settings import get_settings
+
+    runner = CliRunner()
+    fx = tmp_path / "fx"
+    for args in (
+        ["datasets", "generate-synthetic", "--out", str(fx), "--days", "4"],
+        ["datasets", "download", "synthetic_solar_fixture", "--from-dir", str(fx)],
+        ["ingest", "--source", "synthetic_solar_fixture"],
+        ["process", "--dataset", "synthetic_solar_fixture"],
+    ):
+        assert runner.invoke(app, args).exit_code == 0, args
+    out = tmp_path / "events.jsonl"
+    monkeypatch.setenv("SOLARPULSE_DATASET_ID", "synthetic_solar_fixture")
+    get_settings.cache_clear()
+    r = runner.invoke(
+        app,
+        [
+            "stream",
+            "replay",
+            "2020-05-15T00:00:00+00:00",
+            "2020-05-16T00:00:00+00:00",
+            "--max-events",
+            "100",
+            "--to-file",
+            str(out),
+        ],
+    )
+    assert r.exit_code == 0, r.output
+    assert out.read_text().count("\n") == 100 and "truncated" in r.stdout
+    landed = runner.invoke(app, ["stream", "land", "--from-file", str(out), "--batch-size", "40"])
+    assert landed.exit_code == 0
+    assert json.loads(landed.stdout) == {
+        "received": 100,
+        "accepted": 100,
+        "duplicates": 0,
+        "rejected": 0,
+    }
+    again = runner.invoke(app, ["stream", "land", "--from-file", str(out)])
+    assert json.loads(again.stdout)["duplicates"] == 100
+    both = runner.invoke(
+        app, ["stream", "replay", "2020-05-15T00:00:00+00:00", "2020-05-16T00:00:00+00:00"]
+    )
+    assert both.exit_code == 2

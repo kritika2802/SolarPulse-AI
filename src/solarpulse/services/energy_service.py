@@ -46,7 +46,8 @@ def get_asset_telemetry(ctx: ServiceContext, req: TelemetryRequest) -> Telemetry
     repo = ctx.repo
     asset = resolve_asset(repo, req.asset_id)
     is_plant = asset.asset_type is AssetType.PLANT
-    rows, total = repo.telemetry(
+    backend = ctx.telemetry
+    rows, total = backend.fetch(
         req.start_utc,
         req.end_utc,
         req.limit,
@@ -75,6 +76,8 @@ def get_asset_telemetry(ctx: ServiceContext, req: TelemetryRequest) -> Telemetry
         for r in rows.iter_rows(named=True)
     ]
     warnings = coverage_warnings(repo, req.start_utc.date(), req.end_utc.date())
+    for note in backend.limitations:
+        warnings.append(DQWarning(code="telemetry_backend", message=note))
     if total > req.limit:
         warnings.append(
             DQWarning(

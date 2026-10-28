@@ -1,0 +1,33 @@
+// SolarPulse - example analytics in KQL (NOT executed). Equivalent of selected gold logic.
+
+// 1) Daily AC energy per plant (kWh = kW x 0.25 h per 15-min sample), excluding negatives.
+Telemetry
+| where ac_power_kw >= 0
+| summarize energy_ac_kwh = sum(ac_power_kw) * 0.25, rows = count()
+    by plant_id, day_utc = startofday(ts_utc)
+| order by plant_id asc, day_utc asc
+
+// 2) Inverter vs same-timestamp peer median (daylight only) - the basis of production-drop detection.
+Telemetry
+| where irradiance_kw_m2 > 0.05
+| join kind=inner (
+    Telemetry
+    | where irradiance_kw_m2 > 0.05
+    | summarize peer_median_ac_kw = percentile(ac_power_kw, 50), peers = dcount(inverter_id)
+        by plant_id, ts_utc
+  ) on plant_id, ts_utc
+| extend ratio_to_peer = iff(peer_median_ac_kw > 0, ac_power_kw / peer_median_ac_kw, real(null))
+| where peers >= 5 and ratio_to_peer < 0.5
+| project ts_utc, plant_id, inverter_id, ac_power_kw, peer_median_ac_kw, ratio_to_peer
+
+// 3) Time-series anomaly view of plant output with the built-in decomposition (exploratory).
+Telemetry
+| make-series plant_ac_kw = sum(ac_power_kw) default = 0
+    on ts_utc step 15m by plant_id
+| extend (anomalies, score, baseline) = series_decompose_anomalies(plant_ac_kw, 2.5)
+
+// 4) Freshness and duplicates (ingestion health).
+Telemetry
+| summarize last_event_utc = max(ts_utc), last_ingested_utc = max(ingestion_time()),
+            events = count(), distinct_events = dcount(event_id)
+    by plant_id

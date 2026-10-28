@@ -28,7 +28,12 @@ azure = [
     "azure-identity>=1.27,<2",
     "azure-storage-file-datalake>=12.26,<13",
     "azure-keyvault-secrets>=4.12,<5",
+    "azure-eventhub>=5.15,<6",
+    "azure-kusto-data>=6.0,<7",
 ]
+# Local Spark for the Databricks job tests. Spark 3.5 runs on Java 8/11/17; the job code is
+# written to also run on Spark 4.x (Databricks), which needs Java 17+ locally.
+spark = ["pyspark>=3.5.7,<3.6"]
 
 [dependency-groups]
 dev = [
@@ -71,6 +76,10 @@ strict = true
 mypy_path = "src"
 plugins = ["pydantic.mypy"]
 
+[[tool.mypy.overrides]]
+module = ["pyspark.*", "azure.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
@@ -79,5 +88,6 @@ markers = [
     "network: requires internet access (excluded by default in CI)",
     "azure: requires Azure credentials and resources (skipped unless configured)",
     "kaggle: requires Kaggle credentials",
+    "spark: needs pyspark + a Java runtime (skipped otherwise)",
     "llm: calls a live LLM API (needs ANTHROPIC_API_KEY; skipped otherwise)",
 ]

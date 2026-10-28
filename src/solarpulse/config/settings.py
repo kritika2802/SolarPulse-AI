@@ -46,6 +46,20 @@ class Settings(BaseSettings):
         default=Path(".cache/solarpulse"),
         description="Local cache for remote files (verified by checksum before use).",
     )
+    # ---- streaming (Milestone 6b) ----
+    eventhub_namespace: str | None = Field(
+        default=None,
+        pattern=r"^[a-zA-Z][a-zA-Z0-9-]{4,48}[a-zA-Z0-9]\.servicebus\.windows\.net$",
+        description="Fully qualified Event Hubs namespace (no keys/connection strings).",
+    )
+    eventhub_name: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9][a-zA-Z0-9._\-]{0,255}$")
+    eventhub_consumer_group: str = Field(default="$Default", pattern=r"^[$a-zA-Z0-9._\-]{1,50}$")
+    # ---- telemetry backend (Milestone 6b) ----
+    telemetry_backend: Literal["local", "adx"] = "local"
+    adx_cluster_url: str | None = Field(
+        default=None, pattern=r"^https://[a-z0-9\-]{4,22}\.[a-z0-9]+\.kusto\.windows\.net/?$"
+    )
+    adx_database: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_\-]{1,64}$")
     # ---- secrets (Milestone 6) ----
     key_vault_url: str | None = Field(
         default=None, pattern=r"^https://[a-zA-Z0-9-]{3,24}\.vault\.azure\.net/?$"

@@ -78,10 +78,16 @@ _Last updated: 2026-10-27_
 - [x] Stage B guide: resources, RBAC, az commands (checked against az 2.91.0 help), cost bound, cleanup
 - [ ] Stage B provisioning + live test (needs your approval and subscription)
 
-## Milestone 6b — Streaming & analytics examples (next)
-- [ ] Event Hubs replay producer/consumer example; IoT Hub explanation
-- [ ] Databricks/PySpark silver job (run locally with Spark)
-- [ ] Azure Data Explorer KQL + telemetry backend adapter; cost per service
+## Milestone 6b — Streaming & analytics ✅ (pending review; branch `feature/m6b-streaming-analytics`)
+- [x] TelemetryEvent v1 contract; `stream replay` (JSONL or Event Hubs), `stream land`, `stream consume`
+- [x] Validated, quarantined, idempotent micro-batch landing in bronze
+- [x] PySpark silver job (Databricks-ready) with parity to Polars — verified on real data (all flags equal)
+- [x] ADX KQL (table, mapping, analytics, MCP query) + `KustoTelemetryBackend` (bound parameters)
+- [x] Cost guide for the whole platform (docs/azure-costs.md); 257 tests passing
+- [ ] Live validation of Event Hubs, Databricks and ADX (needs approval + subscription)
+
+## Milestone 7 — Deployment & observability (next)
+- [ ] Container Apps + Streamable HTTP + Entra ID auth; Bicep; monitoring; cost controls
 
 ## Later
 M5 AI client · M6 Azure · M7 deploy · M8 portfolio

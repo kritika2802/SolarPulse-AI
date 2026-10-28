@@ -37,6 +37,8 @@ app.add_typer(datasets_app, name="datasets")
 agent_app = typer.Typer(
     help="AI client integration over MCP (separate process).", no_args_is_help=True
 )
+stream_app = typer.Typer(help="Streaming replay/landing (Event Hubs).", no_args_is_help=True)
+app.add_typer(stream_app, name="stream")
 storage_app = typer.Typer(help="Move data between storage backends.", no_args_is_help=True)
 app.add_typer(storage_app, name="storage")
 app.add_typer(analyze_app, name="analyze")
@@ -438,6 +440,108 @@ def storage_push(
     )
     if not execute:
         typer.echo("dry run only - re-run with --execute to copy")
+
+
+# ---------------------------------------------------------------- streaming
+def _eventhub_settings() -> tuple[str, str]:
+    s = get_settings()
+    if not (s.eventhub_namespace and s.eventhub_name):
+        typer.secho(
+            "error: set SOLARPULSE_EVENTHUB_NAMESPACE and SOLARPULSE_EVENTHUB_NAME",
+            err=True,
+            fg=typer.colors.RED,
+        )
+        raise typer.Exit(code=2)
+    return s.eventhub_namespace, s.eventhub_name
+
+
+@stream_app.command("replay")
+def stream_replay(
+    start_utc: str,
+    end_utc: str,
+    asset: Annotated[str | None, typer.Option(help="Plant id (default: all plants)")] = None,
+    max_events: Annotated[int, typer.Option(min=1, max=50_000)] = 5_000,
+    to_file: Annotated[Path | None, typer.Option(help="Dry run: write JSON Lines here")] = None,
+    to_eventhub: Annotated[bool, typer.Option(help="Send to the configured Event Hub")] = False,
+) -> None:
+    """Replay historical silver telemetry as events (labelled replayed_historical=true)."""
+    from datetime import datetime
+
+    from solarpulse.services.context import ServiceContext
+    from solarpulse.streaming.producer import EventHubSink, EventSink, JsonlSink, build_events
+
+    if bool(to_file) == bool(to_eventhub):
+        typer.secho(
+            "error: choose exactly one of --to-file or --to-eventhub", err=True, fg=typer.colors.RED
+        )
+        raise typer.Exit(code=2)
+    try:
+        start, end = datetime.fromisoformat(start_utc), datetime.fromisoformat(end_utc)
+        if start.tzinfo is None or end.tzinfo is None or end <= start:
+            raise ValueError
+    except ValueError:
+        typer.secho(
+            "error: timezone-aware ISO datetimes required, start < end",
+            err=True,
+            fg=typer.colors.RED,
+        )
+        raise typer.Exit(code=2) from None
+    try:
+        ctx = ServiceContext.from_settings()
+        plant = int(asset) if asset else None
+        rows, total = ctx.repo.telemetry(start, end, max_events, plant_id=plant)
+        events = build_events(rows.iter_rows(named=True), f"replay:{ctx.dataset_id}")
+        sink: EventSink
+        if to_file:
+            sink = JsonlSink(to_file)
+        else:
+            ns, hub = _eventhub_settings()
+            sink = EventHubSink.from_default_credential(ns, hub)
+        sent = sink.send(events)
+        if isinstance(sink, EventHubSink):
+            sink.close()
+    except SolarPulseError as exc:
+        _fail(exc)
+    typer.echo(
+        f"replayed {sent} of {total} matching rows ({'truncated' if total > sent else 'complete'})"
+    )
+
+
+@stream_app.command("land")
+def stream_land(
+    from_file: Annotated[Path, typer.Option(help="JSON Lines produced by 'stream replay'")],
+    batch_size: Annotated[int, typer.Option(min=1, max=5_000)] = 500,
+) -> None:
+    """Simulate the consumer locally: land events from a file as bronze micro-batches."""
+    from solarpulse.streaming.consumer import land_micro_batch
+
+    lines = [ln for ln in from_file.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    storage = _storage()
+    totals = {"received": 0, "accepted": 0, "duplicates": 0, "rejected": 0}
+    for i in range(0, len(lines), batch_size):
+        r = land_micro_batch(storage, list(lines[i : i + batch_size]))
+        for k in totals:
+            totals[k] += getattr(r, k)
+    typer.echo(json.dumps(totals))
+
+
+@stream_app.command("consume")
+def stream_consume(max_batches: Annotated[int, typer.Option(min=1, max=1_000)] = 10) -> None:
+    """Receive from Event Hubs and land validated micro-batches in bronze."""
+    from azure.eventhub import EventHubConsumerClient
+    from azure.identity import DefaultAzureCredential
+
+    from solarpulse.streaming.consumer import consume_event_hub
+
+    ns, hub = _eventhub_settings()
+    consumer = EventHubConsumerClient(
+        fully_qualified_namespace=ns,
+        eventhub_name=hub,
+        consumer_group=get_settings().eventhub_consumer_group,
+        credential=DefaultAzureCredential(),
+    )
+    results = consume_event_hub(consumer, _storage(), max_batches)
+    typer.echo(json.dumps([r.__dict__ for r in results], indent=2))
 
 
 # ---------------------------------------------------------------- agent (MCP client)

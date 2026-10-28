@@ -1,0 +1,9 @@
+// The exact parameterised query issued by solarpulse.analytics.telemetry_backends.KustoTelemetryBackend.
+// Values are bound as query parameters (ClientRequestProperties), never concatenated into text.
+declare query_parameters(start_utc:datetime, end_utc:datetime, plant:long, inverter:string, max_rows:long);
+Telemetry
+| where ts_utc >= start_utc and ts_utc < end_utc
+| where plant_id == plant
+| where isempty(inverter) or inverter_id == inverter
+| order by ts_utc asc, inverter_id asc
+| take max_rows

@@ -1,0 +1,38 @@
+// SolarPulse - Azure Data Explorer schema (NOT executed; run in the ADX web UI after approval).
+// Table columns mirror the TelemetryEvent contract (src/solarpulse/streaming/events.py, v1).
+.create-merge table Telemetry (
+    schema_version: int,
+    event_id: string,
+    plant_id: long,
+    inverter_id: string,
+    ts_utc: datetime,
+    ac_power_kw: real,
+    dc_power_kw: real,
+    daily_yield_kwh: real,
+    irradiance_kw_m2: real,
+    module_temperature_c: real,
+    source: string,
+    replayed_historical: bool,
+    produced_at_utc: datetime
+)
+
+// JSON mapping used by the Event Hubs data connection (one JSON object per event).
+.create-or-alter table Telemetry ingestion json mapping "TelemetryEventV1"
+'['
+'  {"column":"schema_version","path":"$.schema_version","datatype":"int"},'
+'  {"column":"event_id","path":"$.event_id","datatype":"string"},'
+'  {"column":"plant_id","path":"$.plant_id","datatype":"long"},'
+'  {"column":"inverter_id","path":"$.inverter_id","datatype":"string"},'
+'  {"column":"ts_utc","path":"$.ts_utc","datatype":"datetime"},'
+'  {"column":"ac_power_kw","path":"$.ac_power_kw","datatype":"real"},'
+'  {"column":"dc_power_kw","path":"$.dc_power_kw","datatype":"real"},'
+'  {"column":"daily_yield_kwh","path":"$.daily_yield_kwh","datatype":"real"},'
+'  {"column":"irradiance_kw_m2","path":"$.irradiance_kw_m2","datatype":"real"},'
+'  {"column":"module_temperature_c","path":"$.module_temperature_c","datatype":"real"},'
+'  {"column":"source","path":"$.source","datatype":"string"},'
+'  {"column":"replayed_historical","path":"$.replayed_historical","datatype":"bool"},'
+'  {"column":"produced_at_utc","path":"$.produced_at_utc","datatype":"datetime"}'
+']'
+
+// Keep 365 days in hot cache-able storage for this demo dataset.
+.alter-merge table Telemetry policy retention softdelete = 365d

@@ -80,7 +80,9 @@ az group delete --name rg-solarpulse-dev --yes --no-wait
 Deleting the resource group deletes the storage account, data and role assignments.
 
 ## Stage C — streaming and analytics (Milestone 6b)
-Event Hubs, Databricks and Azure Data Explorer — examples, costs and approval in 6b.
+See [azure-streaming-analytics.md](azure-streaming-analytics.md) for the design and code, and
+[azure-costs.md](azure-costs.md) for what each service costs. Provisioning commands for Stage C
+will be added with your approval (start with the free ADX cluster, which needs no subscription).
 
 ## Stage D — hosting the MCP server (Milestone 7)
 Container Apps, Streamable HTTP with Entra ID authentication, Bicep, monitoring.
