@@ -18,6 +18,7 @@ import json
 import logging
 from datetime import datetime
 from enum import StrEnum
+from pathlib import Path
 from typing import Any
 
 import polars as pl
@@ -27,7 +28,7 @@ from solarpulse import __version__
 from solarpulse.catalog.models import DatasetEntry, FileRole
 from solarpulse.domain.exceptions import QualityGateError, SolarPulseError
 from solarpulse.ingestion.checksums import sha256_bytes
-from solarpulse.ingestion.landing import latest_bronze_files
+from solarpulse.ingestion.landing import latest_bronze_local_files
 from solarpulse.ingestion.manifests import Clock, new_run_id, utc_now
 from solarpulse.processing import gold
 from solarpulse.processing.quality_checks import CheckResult, CheckStatus
@@ -135,6 +136,7 @@ def run_pipeline(
     cfg: QualityConfig | None = None,
     stages: tuple[str, ...] = ("silver", "gold"),
     clock: Clock = utc_now,
+    cache_dir: Path | None = None,
 ) -> PipelineRun:
     cfg = cfg or QualityConfig()
     run = PipelineRun(
@@ -146,7 +148,7 @@ def run_pipeline(
     )
     meta_key = f"_metadata/pipeline_runs/{entry.dataset_id}/{run.pipeline_run_id}.json"
     try:
-        ingest, keys = latest_bronze_files(storage, entry.dataset_id)
+        ingest, local_files = latest_bronze_local_files(storage, entry.dataset_id, cache_dir)
         run.ingestion_run_id = ingest.ingestion_run_id
         offset = entry.timestamp_utc_offset_hours
         if offset is None:
@@ -157,8 +159,7 @@ def run_pipeline(
         gen_results: list[SilverResult] = []
         wx_results: list[SilverResult] = []
         for spec in entry.files:
-            key = keys.get(spec.name)
-            path = storage.local_path(key) if key else None
+            path = local_files.get(spec.name)
             if path is None:
                 raise SolarPulseError(f"bronze file missing: {spec.name}")
             if spec.role is FileRole.GENERATION:

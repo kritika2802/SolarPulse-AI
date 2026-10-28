@@ -20,9 +20,11 @@ from typing import Any
 import duckdb
 import polars as pl
 
-from solarpulse.domain.exceptions import DataNotAvailableError, StorageReadError
+from solarpulse.config.settings import get_settings
+from solarpulse.domain.exceptions import DataNotAvailableError, IntegrityError, StorageReadError
 from solarpulse.domain.models import DataCoverage
 from solarpulse.processing.pipeline import PipelineRun, PipelineStatus, list_pipeline_runs
+from solarpulse.storage.cache import local_copy
 from solarpulse.storage.interfaces import Storage
 
 HARD_ROW_CAP = 200_000
@@ -30,9 +32,11 @@ logger = logging.getLogger(__name__)
 
 
 class GoldRepository:
-    def __init__(self, storage: Storage, dataset_id: str) -> None:
+    def __init__(self, storage: Storage, dataset_id: str, cache_dir: Path | None = None) -> None:
         self.storage = storage
         self.dataset_id = dataset_id
+        self.cache_dir = cache_dir or get_settings().cache_dir
+        self._verified: dict[str, str] = {}
         self._con = duckdb.connect(database=":memory:")
 
     # ------------------------------------------------------------ run + paths
@@ -53,10 +57,19 @@ class GoldRepository:
     def _path(self, layer: str, table: str) -> str:
         for o in self.run.outputs:
             if o.layer == layer and o.table == table:
-                p = self.storage.local_path(o.key)
-                if p is None or not Path(p).exists():
+                if not self.storage.exists(o.key):
                     raise DataNotAvailableError(f"{layer}.{table} output missing on storage")
-                return str(p)
+                if o.key not in self._verified:
+                    # Local: real file. Remote: copy in the cache directory. Either way the
+                    # bytes must match the SHA-256 recorded when the pipeline wrote them.
+                    try:
+                        path = local_copy(self.storage, o.key, self.cache_dir, o.sha256)
+                    except IntegrityError as exc:
+                        raise StorageReadError(
+                            f"{layer}.{table} failed its integrity check; re-run the pipeline"
+                        ) from exc
+                    self._verified[o.key] = str(path)
+                return self._verified[o.key]
         raise DataNotAvailableError(
             f"{layer}.{table} not produced by run {self.run.pipeline_run_id}"
         )

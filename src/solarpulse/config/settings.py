@@ -10,7 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -25,6 +25,36 @@ class Settings(BaseSettings):
         pattern=r"^[a-z][a-z0-9_]{2,63}$",
         description="Dataset served by the analytics services / MCP server.",
     )
+    # ---- storage backend (Milestone 6) ----
+    storage_backend: Literal["local", "adls"] = "local"
+    adls_account_url: str | None = Field(
+        default=None,
+        pattern=r"^https://[a-z0-9]{3,24}\.dfs\.core\.windows\.net/?$",
+        description="ADLS Gen2 DFS endpoint, e.g. https://<account>.dfs.core.windows.net",
+    )
+    adls_file_system: str | None = Field(
+        default=None,
+        pattern=r"^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+        description="ADLS Gen2 file system (container) name.",
+    )
+    adls_prefix: str = Field(
+        default="",
+        pattern=r"^([a-z0-9_\-]+(/[a-z0-9_\-]+)*)?$",
+        description="Optional folder prefix inside the file system.",
+    )
+    cache_dir: Path = Field(
+        default=Path(".cache/solarpulse"),
+        description="Local cache for remote files (verified by checksum before use).",
+    )
+    # ---- secrets (Milestone 6) ----
+    key_vault_url: str | None = Field(
+        default=None, pattern=r"^https://[a-zA-Z0-9-]{3,24}\.vault\.azure\.net/?$"
+    )
+    kaggle_token_secret_name: str | None = Field(
+        default=None,
+        pattern=r"^[a-zA-Z0-9-]{1,127}$",
+        description="Key Vault secret holding a Kaggle API token (used only by the download step).",
+    )
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     log_format: Literal["json", "text"] = "json"
     download_timeout_seconds: int = Field(default=600, ge=10, le=3600)
@@ -33,6 +63,13 @@ class Settings(BaseSettings):
         ge=1024,
         description="Hard cap on the size of any downloaded archive (guards resource use).",
     )
+
+    @field_validator("adls_file_system")
+    @classmethod
+    def _no_double_hyphen(cls, v: str | None) -> str | None:
+        if v is not None and "--" in v:
+            raise ValueError("container names cannot contain consecutive hyphens")
+        return v
 
 
 @lru_cache(maxsize=1)

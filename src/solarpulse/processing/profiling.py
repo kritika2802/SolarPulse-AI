@@ -301,10 +301,9 @@ def write_dataset_profile(entry: DatasetEntry, storage: Storage) -> tuple[str, d
     """Profile the latest bronze files and store JSON + Markdown under _metadata/profiles."""
     import json
 
-    from solarpulse.ingestion.landing import latest_bronze_files
+    from solarpulse.ingestion.landing import latest_bronze_local_files
 
-    run, keys = latest_bronze_files(storage, entry.dataset_id)
-    paths = {n: p for n, k in keys.items() if (p := storage.local_path(k)) is not None}
+    run, paths = latest_bronze_local_files(storage, entry.dataset_id)
     profile = profile_dataset(entry, paths, run.ingestion_run_id)
     prefix = f"_metadata/profiles/{entry.dataset_id}/{run.ingestion_run_id}"
     storage.write_bytes(

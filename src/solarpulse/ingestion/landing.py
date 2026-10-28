@@ -223,5 +223,21 @@ def latest_bronze_files(storage: Storage, dataset_id: str) -> tuple[IngestionRun
     return run, {f.file_name: f"{run.bronze_prefix}/{f.file_name}" for f in run.files}
 
 
+def latest_bronze_local_files(
+    storage: Storage, dataset_id: str, cache_dir: Path | None = None
+) -> tuple[IngestionRun, dict[str, Path]]:
+    """Latest bronze files as local paths, each verified against its manifest SHA-256.
+
+    Local storage returns the real files; remote storage (ADLS) downloads into ``cache_dir``.
+    """
+    from solarpulse.config.settings import get_settings
+    from solarpulse.storage.cache import local_copy
+
+    run, keys = latest_bronze_files(storage, dataset_id)
+    cache = cache_dir or get_settings().cache_dir
+    sums = {f.file_name: f.sha256 for f in run.files}
+    return run, {n: local_copy(storage, k, cache, sums.get(n)) for n, k in keys.items()}
+
+
 def dump_json(obj: object) -> str:
     return json.dumps(obj, indent=2, default=str)

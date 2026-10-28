@@ -40,4 +40,6 @@ def storage(tmp_path: Path) -> LocalStorage:
 @pytest.fixture(autouse=True)
 def _isolate_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("SOLARPULSE_DATA_ROOT", str(tmp_path / "cli-data"))
+    monkeypatch.setenv("SOLARPULSE_CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.setenv("SOLARPULSE_STORAGE_BACKEND", "local")
     get_settings.cache_clear()

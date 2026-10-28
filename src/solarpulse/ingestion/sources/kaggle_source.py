@@ -84,12 +84,14 @@ class KaggleDatasetSource:
         runner: Runner = subprocess.run,
         credential_check: Callable[[], str | None] = kaggle_credentials_present,
         executable: Callable[[], str] = _kaggle_executable,
+        extra_env: Callable[[], dict[str, str] | None] | None = None,
     ) -> None:
         self.timeout_seconds = timeout_seconds
         self.max_bytes = max_bytes
         self._run = runner
         self._credential_check = credential_check
         self._executable = executable
+        self._extra_env = extra_env
 
     def fetch(self, entry: DatasetEntry, staging_dir: Path) -> list[Path]:
         if entry.source_type is not SourceType.KAGGLE_DATASET or not entry.kaggle_ref:
@@ -97,7 +99,8 @@ class KaggleDatasetSource:
         if not entry.downloadable_via_cli:
             raise DownloadError(f"'{entry.dataset_id}' is not enabled for CLI download")
 
-        kind = self._credential_check()
+        extra = self._extra_env() if self._extra_env else None
+        kind = "key_vault" if extra else self._credential_check()
         if kind is None:
             raise CredentialsMissingError(_AUTH_HINT)
         logger.info("kaggle credentials detected", extra={"credential_kind": kind})
@@ -115,8 +118,15 @@ class KaggleDatasetSource:
         ]
         logger.info("starting kaggle download", extra={"kaggle_ref": entry.kaggle_ref})
         try:
+            # The token (if any) goes only into the child process environment.
+            env = {**os.environ, **extra} if extra else None
             result = self._run(
-                args, capture_output=True, text=True, timeout=self.timeout_seconds, check=False
+                args,
+                capture_output=True,
+                text=True,
+                timeout=self.timeout_seconds,
+                check=False,
+                env=env,
             )
         except subprocess.TimeoutExpired as exc:
             raise DownloadError(f"Kaggle download timed out after {self.timeout_seconds}s") from exc

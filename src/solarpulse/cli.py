@@ -15,19 +15,20 @@ from typing import Annotated, Any
 import typer
 
 from solarpulse.catalog.models import DatasetEntry, load_catalog
+from solarpulse.config.secrets import kaggle_env_from_key_vault
 from solarpulse.config.settings import get_settings
 from solarpulse.domain.exceptions import SolarPulseError
 from solarpulse.ingestion.landing import (
     download_dataset,
     ingest_to_bronze,
-    latest_bronze_files,
+    latest_bronze_local_files,
     list_ingestion_runs,
 )
 from solarpulse.ingestion.manifests import utc_now
 from solarpulse.ingestion.sources.base import AcquisitionSource
 from solarpulse.ingestion.sources.kaggle_source import KaggleDatasetSource, LocalDirectorySource
 from solarpulse.logging_config import configure_logging
-from solarpulse.storage.local_storage import LocalStorage
+from solarpulse.storage.interfaces import Storage
 
 app = typer.Typer(help="SolarPulse AI data platform CLI.", no_args_is_help=True)
 datasets_app = typer.Typer(help="Discover, download and profile datasets.", no_args_is_help=True)
@@ -36,14 +37,18 @@ app.add_typer(datasets_app, name="datasets")
 agent_app = typer.Typer(
     help="AI client integration over MCP (separate process).", no_args_is_help=True
 )
+storage_app = typer.Typer(help="Move data between storage backends.", no_args_is_help=True)
+app.add_typer(storage_app, name="storage")
 app.add_typer(analyze_app, name="analyze")
 app.add_typer(agent_app, name="agent")
 
 logger = logging.getLogger("solarpulse.cli")
 
 
-def _storage() -> LocalStorage:
-    return LocalStorage(get_settings().data_root)
+def _storage() -> Storage:
+    from solarpulse.storage.factory import create_storage
+
+    return create_storage()
 
 
 def _entry(dataset_id: str) -> DatasetEntry:
@@ -119,7 +124,11 @@ def datasets_download(
         source: AcquisitionSource = (
             LocalDirectorySource(from_dir, s.max_download_bytes)
             if from_dir
-            else KaggleDatasetSource(s.download_timeout_seconds, s.max_download_bytes)
+            else KaggleDatasetSource(
+                s.download_timeout_seconds,
+                s.max_download_bytes,
+                extra_env=lambda: kaggle_env_from_key_vault(s),
+            )
         )
         manifest = download_dataset(entry, source, _storage())
         _echo_json(manifest.model_dump(mode="json"))
@@ -250,8 +259,7 @@ def analyze_infer_longitude(
     try:
         storage = _storage()
         entry = _entry(dataset_id)
-        run, keys = latest_bronze_files(storage, dataset_id)
-        paths = {n: p for n, k in keys.items() if (p := storage.local_path(k))}
+        run, paths = latest_bronze_local_files(storage, dataset_id)
         results = infer_plant_longitudes(entry, paths, utc_offset_hours)
         payload = {
             "dataset_id": dataset_id,
@@ -394,6 +402,42 @@ def analyze_quality(start: str, end: str, asset: str | None = None) -> None:
     _service(
         get_data_quality_report, DataQualityRequest, start_date=start, end_date=end, asset_id=asset
     )
+
+
+# ---------------------------------------------------------------- storage
+@storage_app.command("push")
+def storage_push(
+    execute: Annotated[
+        bool, typer.Option("--execute", help="Actually copy (default: dry run)")
+    ] = False,
+    include_raw: Annotated[bool, typer.Option(help="Also copy raw/ landing files")] = False,
+) -> None:
+    """Copy the local data root to the configured remote backend (ADLS). Dry run by default."""
+    from solarpulse.storage.factory import create_storage
+    from solarpulse.storage.local_storage import LocalStorage
+    from solarpulse.storage.sync import DEFAULT_PREFIXES, sync
+
+    s = get_settings()
+    if s.storage_backend == "local":
+        typer.secho(
+            "error: set SOLARPULSE_STORAGE_BACKEND=adls (and ADLS settings) to push",
+            err=True,
+            fg=typer.colors.RED,
+        )
+        raise typer.Exit(code=2)
+    prefixes = (*DEFAULT_PREFIXES, "raw") if include_raw else DEFAULT_PREFIXES
+    try:
+        report = sync(LocalStorage(s.data_root), create_storage(s), prefixes, dry_run=not execute)
+    except SolarPulseError as exc:
+        _fail(exc)
+    mode = "copied" if execute else "would copy"
+    n = len(report.copied) if execute else len(report.planned)
+    typer.echo(
+        f"{mode} {n} object(s); {len(report.skipped_identical)} already identical; "
+        f"{report.bytes_copied} bytes transferred"
+    )
+    if not execute:
+        typer.echo("dry run only - re-run with --execute to copy")
 
 
 # ---------------------------------------------------------------- agent (MCP client)

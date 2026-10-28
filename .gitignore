@@ -21,6 +21,7 @@ access_token
 # Data: raw Kaggle files are "© Original Authors" — do not redistribute.
 # Only small synthetic fixtures under tests/fixtures are committed.
 data/
+.cache/
 
 # OS / editors
 .DS_Store

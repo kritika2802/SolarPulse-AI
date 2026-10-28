@@ -7,6 +7,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from solarpulse.domain.exceptions import DataNotAvailableError
 from solarpulse.storage.interfaces import validate_key
 
 
@@ -24,7 +25,10 @@ class LocalStorage:
         return self._path(key).is_file()
 
     def read_bytes(self, key: str) -> bytes:
-        return self._path(key).read_bytes()
+        try:
+            return self._path(key).read_bytes()
+        except FileNotFoundError as exc:
+            raise DataNotAvailableError(f"object not found: {key}") from exc
 
     def write_bytes(self, key: str, data: bytes) -> None:
         target = self._path(key)

@@ -4,8 +4,8 @@ from dataclasses import dataclass, field
 
 from solarpulse.analytics.repository import GoldRepository
 from solarpulse.config.settings import get_settings
+from solarpulse.storage.factory import create_storage
 from solarpulse.storage.interfaces import Storage
-from solarpulse.storage.local_storage import LocalStorage
 
 DEFAULT_DATASET = "solar_power_generation"
 
@@ -25,4 +25,4 @@ class ServiceContext:
     @classmethod
     def from_settings(cls, dataset_id: str | None = None) -> ServiceContext:
         s = get_settings()
-        return cls(LocalStorage(s.data_root), dataset_id or s.dataset_id)
+        return cls(create_storage(s), dataset_id or s.dataset_id)

@@ -69,9 +69,19 @@ _Last updated: 2026-10-27_
 - [x] Desktop client guide; 202 tests passing (+1 live-LLM test skipped without a key)
 - [ ] Live run with a real model (needs the user's API key) and a desktop-client session
 
-## Milestone 6 — Azure integration (next)
-- [ ] ADLS Gen2 storage adapter (managed identity), Event Hubs example, Databricks example, ADX/KQL
-- [ ] Cost estimate and approval before any resource is created
+## Milestone 6a — Azure storage, identity, secrets ✅ (pending review; branch `feature/m6-azure`)
+- [x] `AdlsStorage` (DefaultAzureCredential only, temp+rename writes, safe errors), `azure` extra
+- [x] Storage factory + settings (`SOLARPULSE_STORAGE_BACKEND=local|adls`), verified local cache
+- [x] Key Vault secret provider; Kaggle token passed only to the CLI child process
+- [x] `solarpulse storage push` (dry run by default, idempotent, read-back verification)
+- [x] Contract tests local vs ADLS fake; full pipeline -> MCP on ADLS fake; live test opt-in
+- [x] Stage B guide: resources, RBAC, az commands (checked against az 2.91.0 help), cost bound, cleanup
+- [ ] Stage B provisioning + live test (needs your approval and subscription)
+
+## Milestone 6b — Streaming & analytics examples (next)
+- [ ] Event Hubs replay producer/consumer example; IoT Hub explanation
+- [ ] Databricks/PySpark silver job (run locally with Spark)
+- [ ] Azure Data Explorer KQL + telemetry backend adapter; cost per service
 
 ## Later
 M5 AI client · M6 Azure · M7 deploy · M8 portfolio
