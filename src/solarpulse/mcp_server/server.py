@@ -8,6 +8,12 @@ data root and exposes only read-only, bounded tools.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from typing import Any
+
+from mcp.server.auth.provider import TokenVerifier
+from mcp.server.auth.settings import AuthSettings
+from mcp.server.context import ServerMiddleware
 from mcp.server.mcpserver import MCPServer
 
 from solarpulse import __version__
@@ -29,7 +35,14 @@ INSTRUCTIONS = (
 )
 
 
-def create_server(ctx: ServiceContext | None = None) -> MCPServer:
+def create_server(
+    ctx: ServiceContext | None = None,
+    *,
+    auth: AuthSettings | None = None,
+    token_verifier: TokenVerifier | None = None,
+    extra_middleware: Sequence[ServerMiddleware[Any]] = (),
+) -> MCPServer:
+    """Build the server. STDIO passes no auth; the HTTP entry point passes Entra settings."""
     ctx = ctx or ServiceContext.from_settings()
     strict = StrictToolArguments()
     server: MCPServer = MCPServer(
@@ -39,7 +52,9 @@ def create_server(ctx: ServiceContext | None = None) -> MCPServer:
         instructions=INSTRUCTIONS,
         version=__version__,
         log_level="WARNING",
-        middleware=[AuditLog(), strict],
+        middleware=[AuditLog(), *extra_middleware, strict],
+        auth=auth,
+        token_verifier=token_verifier,
     )
     strict.bind(server)
     register_tools(server, ctx)

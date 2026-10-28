@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-10-27_
+_Last updated: 2026-10-28_
 
 ## Milestone 0 — Discovery & architecture ✅
 - [x] Repository and environment inspected
@@ -86,8 +86,16 @@ _Last updated: 2026-10-27_
 - [x] Cost guide for the whole platform (docs/azure-costs.md); 257 tests passing
 - [ ] Live validation of Event Hubs, Databricks and ADX (needs approval + subscription)
 
-## Milestone 7 — Deployment & observability (next)
-- [ ] Container Apps + Streamable HTTP + Entra ID auth; Bicep; monitoring; cost controls
+## Milestone 7 — Remote MCP, deployment & observability ✅ (pending review; branch `feature/m7-deployment`)
+- [x] Streamable HTTP server (`solarpulse-mcp-http`): stateless JSON mode, `/healthz`, DNS-rebinding guard
+- [x] Entra ID token verification (RS256, JWKS, iss/aud/exp) + RFC 9728 resource metadata
+- [x] App-role authorization per tool/resource/prompt; filtered tool list; per-caller rate limit
+- [x] Unsafe-config refusal (no auth on non-loopback); audit log with caller ids
+- [x] Agent CLI `--url/--audience` (https only); end-to-end demo over HTTP tested
+- [x] App Insights via OpenTelemetry (managed-identity auth), Dockerfile, local compose
+- [x] Bicep (Container Apps, UAMI, scoped RBAC, Log Analytics cap) — compiles; Entra script
+- [x] docs/remote-deployment.md, docs/security.md, ADR 0013; 288 tests passing (2 skipped)
+- [ ] Image build/push and Azure deployment (needs Docker + your approval)
 
-## Later
-M5 AI client · M6 Azure · M7 deploy · M8 portfolio
+## Milestone 8 — Portfolio readiness (next)
+- [ ] CI (GitHub Actions), README with diagrams, interview Q&A, final security review

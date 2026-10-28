@@ -1,0 +1,16 @@
+[
+  {
+    "allowedMemberTypes": ["User", "Application"],
+    "description": "Read solar energy analytics, telemetry, anomalies, forecasts and data quality reports.",
+    "displayName": "SolarPulse Reader",
+    "isEnabled": true,
+    "value": "SolarPulse.Read"
+  },
+  {
+    "allowedMemberTypes": ["User", "Application"],
+    "description": "Read pipeline health, ingestion status and dataset observability.",
+    "displayName": "SolarPulse Operator",
+    "isEnabled": true,
+    "value": "SolarPulse.Operate"
+  }
+]

@@ -31,6 +31,10 @@ azure = [
     "azure-eventhub>=5.15,<6",
     "azure-kusto-data>=6.0,<7",
 ]
+# Remote MCP server over Streamable HTTP with Entra ID token validation (Milestone 7).
+http = ["pyjwt[crypto]>=2.10,<3", "uvicorn>=0.30"]
+# Azure Monitor / Application Insights via OpenTelemetry (Milestone 7).
+observability = ["azure-monitor-opentelemetry>=1.8,<2"]
 # Local Spark for the Databricks job tests. Spark 3.5 runs on Java 8/11/17; the job code is
 # written to also run on Spark 4.x (Databricks), which needs Java 17+ locally.
 spark = ["pyspark>=3.5.7,<3.6"]
@@ -47,6 +51,7 @@ dev = [
 [project.scripts]
 solarpulse = "solarpulse.cli:app"
 solarpulse-mcp = "solarpulse.mcp_server.server:main"
+solarpulse-mcp-http = "solarpulse.mcp_server.http_app:main"
 
 [build-system]
 requires = ["hatchling>=1.27"]

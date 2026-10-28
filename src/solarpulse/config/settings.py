@@ -60,6 +60,33 @@ class Settings(BaseSettings):
         default=None, pattern=r"^https://[a-z0-9\-]{4,22}\.[a-z0-9]+\.kusto\.windows\.net/?$"
     )
     adx_database: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_\-]{1,64}$")
+    # ---- remote MCP server over HTTP (Milestone 7) ----
+    http_host: str = Field(default="127.0.0.1", pattern=r"^[0-9a-zA-Z.:\-]{1,64}$")
+    http_port: int = Field(default=8000, ge=1, le=65535)
+    http_auth_mode: Literal["entra", "disabled"] = "entra"
+    http_allow_unauthenticated_bind_all: bool = Field(
+        default=False,
+        description="Only for local containers: allow auth=disabled on 0.0.0.0 (port must be "
+        "published to 127.0.0.1 only). Never set this in Azure.",
+    )
+    entra_tenant_id: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    )
+    entra_audience: str | None = Field(
+        default=None,
+        pattern=r"^(api://[A-Za-z0-9.\-/]{1,200}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$",
+        description="Expected 'aud' claim (the API's application ID URI or client id).",
+    )
+    public_base_url: str | None = Field(
+        default=None,
+        pattern=r"^https://[A-Za-z0-9.\-]{1,253}(:[0-9]{1,5})?/?$",
+        description="Public HTTPS URL of this server (used in OAuth protected-resource metadata).",
+    )
+    http_allowed_hosts: list[str] = Field(
+        default_factory=lambda: ["127.0.0.1:*", "localhost:*"],
+        description="Host header allowlist (DNS-rebinding protection).",
+    )
+    rate_limit_per_minute: int = Field(default=60, ge=1, le=6000)
     # ---- secrets (Milestone 6) ----
     key_vault_url: str | None = Field(
         default=None, pattern=r"^https://[a-zA-Z0-9-]{3,24}\.vault\.azure\.net/?$"

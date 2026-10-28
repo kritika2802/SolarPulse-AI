@@ -27,3 +27,6 @@ data/
 .DS_Store
 .idea/
 .vscode/
+
+# Environment-specific Bicep parameters (copy from main.parameters.example.json)
+infrastructure/bicep/main.parameters.json

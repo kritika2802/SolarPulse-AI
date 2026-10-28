@@ -85,4 +85,6 @@ See [azure-streaming-analytics.md](azure-streaming-analytics.md) for the design 
 will be added with your approval (start with the free ADX cluster, which needs no subscription).
 
 ## Stage D — hosting the MCP server (Milestone 7)
-Container Apps, Streamable HTTP with Entra ID authentication, Bicep, monitoring.
+Container Apps, Streamable HTTP with Entra ID authentication, Bicep, monitoring: see
+[remote-deployment.md](remote-deployment.md) (commands, verification, cleanup) and
+[security.md](security.md). Not provisioned; requires your approval.

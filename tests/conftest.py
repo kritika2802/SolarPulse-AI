@@ -43,3 +43,8 @@ def _isolate_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("SOLARPULSE_CACHE_DIR", str(tmp_path / "cache"))
     monkeypatch.setenv("SOLARPULSE_STORAGE_BACKEND", "local")
     get_settings.cache_clear()
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"

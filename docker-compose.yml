@@ -1,0 +1,23 @@
+# Local HTTP MCP server for development ONLY.
+# Auth is disabled, so the port is published on 127.0.0.1 only and the data is mounted read-only.
+services:
+  mcp:
+    build: .
+    image: solarpulse-mcp:local
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      SOLARPULSE_HTTP_AUTH_MODE: disabled
+      SOLARPULSE_HTTP_ALLOW_UNAUTHENTICATED_BIND_ALL: "true"   # container binds 0.0.0.0 internally
+      SOLARPULSE_HTTP_ALLOWED_HOSTS: '["127.0.0.1:8000","localhost:8000"]'
+      SOLARPULSE_STORAGE_BACKEND: local
+      SOLARPULSE_DATA_ROOT: /data
+      SOLARPULSE_DATASET_ID: solar_power_generation
+    volumes:
+      - ./data:/data:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]

@@ -545,28 +545,74 @@ def stream_consume(max_batches: Annotated[int, typer.Option(min=1, max=1_000)] =
 
 
 # ---------------------------------------------------------------- agent (MCP client)
-def _run_agent_cli(question: str, llm: Any, max_tool_calls: int, as_json: bool) -> None:
+def _run_agent_cli(
+    question: str,
+    llm: Any,
+    max_tool_calls: int,
+    as_json: bool,
+    url: str | None = None,
+    audience: str | None = None,
+) -> None:
     import anyio
 
     from solarpulse.agent.loop import AgentLimits, render, run_agent
-    from solarpulse.agent.mcp_session import connect_stdio
+    from solarpulse.agent.mcp_session import (
+        connect_http,
+        connect_stdio,
+        entra_access_token,
+        validate_remote_url,
+    )
 
     s = get_settings()
+    limits = AgentLimits(max_tool_calls=max_tool_calls)
+    token = ""
+
+    if url is not None:
+        try:
+            validate_remote_url(url)
+        except ValueError as exc:
+            typer.secho(f"error: {exc}", err=True, fg=typer.colors.RED)
+            raise typer.Exit(code=2) from None
+        aud = audience or s.entra_audience
+        if not aud:
+            typer.secho(
+                "error: --audience (or SOLARPULSE_ENTRA_AUDIENCE) is required with --url",
+                err=True,
+                fg=typer.colors.RED,
+            )
+            raise typer.Exit(code=2)
+        try:
+            token = entra_access_token(aud)
+        except Exception as exc:  # credential chain failures vary by environment
+            typer.secho(
+                f"error: could not obtain an Entra access token ({type(exc).__name__}); "
+                "run 'az login' or set SOLARPULSE_MCP_ACCESS_TOKEN",
+                err=True,
+                fg=typer.colors.RED,
+            )
+            raise typer.Exit(code=4) from None
 
     async def main() -> Any:
+        if url is not None:
+            async with connect_http(url, token) as client:
+                return await run_agent(question, llm, client, limits)
         async with connect_stdio(s.data_root, s.dataset_id) as client:
-            return await run_agent(
-                question, llm, client, AgentLimits(max_tool_calls=max_tool_calls)
-            )
+            return await run_agent(question, llm, client, limits)
 
     result = anyio.run(main)
     typer.echo(json.dumps(result.to_dict(), indent=2, default=str) if as_json else render(result))
+
+
+_URL_HELP = "Remote MCP endpoint (https://.../mcp). Default: spawn the local STDIO server."
+_AUD_HELP = "Entra API audience, e.g. api://solarpulse (default: SOLARPULSE_ENTRA_AUDIENCE)"
 
 
 @agent_app.command("demo")
 def agent_demo(
     scenario: Annotated[str, typer.Option(help="Scenario name or 'all'")] = "all",
     as_json: Annotated[bool, typer.Option("--json")] = False,
+    url: Annotated[str | None, typer.Option(help=_URL_HELP)] = None,
+    audience: Annotated[str | None, typer.Option(help=_AUD_HELP)] = None,
 ) -> None:
     """Deterministic, credential-free demo: fixed tool plans over the real MCP protocol."""
     from solarpulse.agent.demo import SCENARIOS
@@ -582,7 +628,7 @@ def agent_demo(
         raise typer.Exit(code=2)
     for n in names:
         sc = SCENARIOS[n]
-        _run_agent_cli(sc.question, sc.build(get_settings().dataset_id), 8, as_json)
+        _run_agent_cli(sc.question, sc.build(get_settings().dataset_id), 8, as_json, url, audience)
 
 
 @agent_app.command("ask")
@@ -591,6 +637,8 @@ def agent_ask(
     max_tool_calls: Annotated[int, typer.Option(min=1, max=20)] = 8,
     model: Annotated[str | None, typer.Option(help="Overrides SOLARPULSE_AGENT_MODEL")] = None,
     as_json: Annotated[bool, typer.Option("--json")] = False,
+    url: Annotated[str | None, typer.Option(help=_URL_HELP)] = None,
+    audience: Annotated[str | None, typer.Option(help=_AUD_HELP)] = None,
 ) -> None:
     """Ask Claude a question; it may use the SolarPulse MCP tools (needs ANTHROPIC_API_KEY)."""
     from solarpulse.agent.llm import AnthropicLLM, LLMConfigurationError
@@ -603,7 +651,7 @@ def agent_ask(
     except LLMConfigurationError as exc:
         typer.secho(f"error: {exc}", err=True, fg=typer.colors.RED)
         raise typer.Exit(code=4) from None
-    _run_agent_cli(question, llm, max_tool_calls, as_json)
+    _run_agent_cli(question, llm, max_tool_calls, as_json, url, audience)
 
 
 if __name__ == "__main__":

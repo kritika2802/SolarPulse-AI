@@ -11,6 +11,7 @@ import logging
 import time
 from typing import Any
 
+from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.context import CallNext, HandlerResult, ServerMiddleware, ServerRequestContext
 from mcp.server.mcpserver import MCPServer
 from mcp_types import CallToolResult, TextContent
@@ -63,7 +64,8 @@ class StrictToolArguments(ServerMiddleware[Any]):
 
 
 class AuditLog(ServerMiddleware[Any]):
-    """One structured stderr line per request: method, tool, duration, error flag.
+    """One structured stderr line per request: method, tool, duration, error flag and, over
+    HTTP, the caller's client id and object id (pseudonymous GUIDs, never the token).
 
     Argument values are deliberately NOT logged (they may contain user data)."""
 
@@ -86,10 +88,13 @@ class AuditLog(ServerMiddleware[Any]):
             outcome = f"protocol_error:{type(exc).__name__}"
             raise
         finally:
+            token = get_access_token()
             logger.info(
                 "mcp request",
                 extra={
                     "method": ctx.method,
+                    "client_id": token.client_id if token else None,
+                    "subject": token.subject if token else None,
                     "target": target if isinstance(target, str) else None,
                     "outcome": outcome,
                     "duration_ms": round(1000 * (time.perf_counter() - started), 1),

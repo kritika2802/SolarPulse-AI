@@ -27,8 +27,13 @@ uv run solarpulse-mcp
 
 # AI client over MCP (deterministic demo needs no API key) — see docs/ai-client-integration.md
 uv run solarpulse agent demo
+
+# Remote MCP server (Streamable HTTP + Entra ID) — local, auth disabled, loopback only
+uv sync --all-extras
+SOLARPULSE_HTTP_AUTH_MODE=disabled uv run solarpulse-mcp-http   # http://127.0.0.1:8000/mcp
+# Azure deployment (Container Apps + Bicep): docs/remote-deployment.md
 ```
 
 Raw Kaggle data is never committed (license: "Data files © Original Authors").
 See [docs/datasets.md](docs/datasets.md), [docs/data-ingestion.md](docs/data-ingestion.md),
-[docs/location-inference.md](docs/location-inference.md), [docs/data-pipeline.md](docs/data-pipeline.md), [docs/data-quality.md](docs/data-quality.md), [docs/analytics.md](docs/analytics.md), [docs/mcp-tools.md](docs/mcp-tools.md), [docs/forecasting-methodology.md](docs/forecasting-methodology.md) and [docs/adr](docs/adr).
+[docs/location-inference.md](docs/location-inference.md), [docs/data-pipeline.md](docs/data-pipeline.md), [docs/data-quality.md](docs/data-quality.md), [docs/analytics.md](docs/analytics.md), [docs/mcp-tools.md](docs/mcp-tools.md), [docs/forecasting-methodology.md](docs/forecasting-methodology.md), [docs/remote-deployment.md](docs/remote-deployment.md), [docs/security.md](docs/security.md) and [docs/adr](docs/adr).
