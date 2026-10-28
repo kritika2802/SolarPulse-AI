@@ -33,7 +33,6 @@ from solarpulse.domain.models import (
     Severity,
 )
 
-MAX_ANOMALIES = 100
 MIN_PEERS = 5
 
 
@@ -333,8 +332,8 @@ def detect_anomalies(repo: GoldRepository, req: AnomalyRequest) -> AnomalyReport
         sensitivity=req.sensitivity,
         method=method,
         anomalies_detected=len(found),
-        anomalies=found[:MAX_ANOMALIES],
-        truncated=len(found) > MAX_ANOMALIES,
+        anomalies=found[: req.max_results],
+        truncated=len(found) > req.max_results,
         limitations=[
             "Statistical evidence only; causes listed are possibilities, not diagnoses.",
             "Missing telemetry rows are not treated as outages (no data != zero output).",

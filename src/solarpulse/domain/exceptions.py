@@ -57,3 +57,9 @@ class RequestValidationError(SolarPulseError):
     """Arguments are well-typed but violate a business rule (e.g. range too large)."""
 
     exit_code = 2
+
+
+class StorageReadError(SolarPulseError):
+    """Stored data exists but could not be read (corrupt or inaccessible)."""
+
+    exit_code = 10

@@ -45,7 +45,7 @@ packages = ["src/solarpulse"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["src", "tests"]
+src = ["src", "tests", "scripts"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "N", "SIM", "RUF", "PTH", "DTZ"]
@@ -53,6 +53,7 @@ ignore = ["S101"]  # assert is fine in tests
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "DTZ"]
+"scripts/**" = ["E501"]
 "src/solarpulse/domain/data_dictionary.py" = ["E501"]  # tabular reference data
 
 [tool.mypy]

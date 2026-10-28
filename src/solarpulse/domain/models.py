@@ -14,7 +14,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 
 MAX_SUMMARY_DAYS = 366
 MAX_TELEMETRY_DAYS = 31
-MAX_TELEMETRY_LIMIT = 1000
+MAX_TELEMETRY_LIMIT = 500
+MAX_ANOMALY_RESULTS = 100
 MAX_FORECAST_HORIZON_DAYS = 7
 MAX_LOOKBACK_HOURS = 24 * 366
 
@@ -71,6 +72,7 @@ class DataQualityRequest(DateRangeRequest):
 
 class AnomalyRequest(DateRangeRequest):
     sensitivity: Sensitivity = Sensitivity.MEDIUM
+    max_results: int = Field(25, ge=1, le=MAX_ANOMALY_RESULTS)
 
 
 class ComparePerformanceRequest(DateRangeRequest):
@@ -81,7 +83,7 @@ class TelemetryRequest(_Req):
     asset_id: AssetId
     start_datetime_utc: datetime
     end_datetime_utc: datetime
-    limit: int = Field(200, ge=1, le=MAX_TELEMETRY_LIMIT)
+    limit: int = Field(96, ge=1, le=MAX_TELEMETRY_LIMIT)
 
     @model_validator(mode="after")
     def _check(self) -> TelemetryRequest:
@@ -297,3 +299,101 @@ class DataQualityReport(_Resp):
     score_calculation: dict[str, Any]
     recommendations: list[str]
     coverage: DataCoverage
+
+
+# ------------------------------------------------------- dataset observability
+DatasetIdArg = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{2,63}$")]
+MAX_INGESTION_RUNS = 50
+
+
+class DatasetRequest(_Req):
+    dataset_id: DatasetIdArg
+
+
+class IngestionStatusRequest(_Req):
+    dataset_id: DatasetIdArg
+    limit: int = Field(10, ge=1, le=MAX_INGESTION_RUNS)
+
+
+class DatasetSummary(_Resp):
+    dataset_id: str
+    name: str
+    source_type: str
+    source_url: str
+    license: str
+    redistribution_permitted: bool | None
+    verification_status: str
+    unverified_fields: list[str]
+    downloadable_via_cli: bool
+    local_status: dict[str, Any]
+    known_limitations: list[str]
+
+
+class DatasetList(_Resp):
+    served_dataset_id: str
+    datasets: list[DatasetSummary]
+
+
+class FileProfileSummary(_Resp):
+    file_name: str
+    role: str
+    row_count: int
+    columns: list[str]
+    schema_matches_catalog: bool | None
+    timestamp_format: str | None
+    timestamp_ambiguous: bool | None
+    first_timestamp_local: str | None
+    last_timestamp_local: str | None
+    modal_interval_minutes: int | None
+    duplicate_rows: int
+    identifiers: dict[str, Any]
+    domain_checks: dict[str, Any]
+    findings: list[str]
+
+
+class DatasetProfile(_Resp):
+    dataset_id: str
+    ingestion_run_id: str
+    profiled_at_utc: str
+    files: list[FileProfileSummary]
+
+
+class IngestionRunSummary(_Resp):
+    ingestion_run_id: str
+    status: str
+    started_at_utc: datetime
+    completed_at_utc: datetime | None
+    download_id: str | None
+    dataset_fingerprint: str | None
+    identical_to_run_id: str | None
+    files: list[dict[str, Any]]
+    error_category: str | None
+    error_message: str | None
+
+
+class IngestionStatus(_Resp):
+    dataset_id: str
+    total_runs: int
+    returned_runs: int
+    latest_successful_run_id: str | None
+    runs: list[IngestionRunSummary]
+    downloads: list[dict[str, Any]]
+
+
+class DataQualitySummary(_Resp):
+    dataset_id: str
+    pipeline_run_id: str
+    ingestion_run_id: str
+    pipeline_status: str
+    status_counts: dict[str, int]
+    non_passing_checks: list[dict[str, Any]]
+    dc_scale_decisions: list[dict[str, Any]]
+
+
+class DateRanges(_Resp):
+    dataset_id: str
+    pipeline_run_id: str
+    timestamp_basis: str
+    plants: list[dict[str, Any]]
+    overall_first_date: date | None
+    overall_last_date: date | None

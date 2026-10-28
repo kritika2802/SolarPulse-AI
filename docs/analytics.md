@@ -31,11 +31,11 @@ flowchart LR
 |---|---|
 | Summary/anomaly/quality/compare date range | ≤ 366 days, start ≤ end |
 | Telemetry window | ≤ 31 days, timezone-aware datetimes only |
-| Telemetry rows returned | 1–1000 (default 200), `truncated` flag + `matching_records` |
+| Telemetry rows returned | 1–500 (default 96 = one inverter-day), `truncated` flag + `matching_records` |
 | Forecast horizon | 1–7 days, plants only |
 | Pipeline-health lookback | 1–8784 h |
 | asset_id | `^[A-Za-z0-9_-]{1,32}$` |
-| Anomalies returned | ≤ 100 (sorted by severity), `truncated` flag |
+| Anomalies returned | `max_results` 1–100 (default 25, most severe first), `truncated` flag |
 | Any repository query | ≤ 200,000 rows |
 
 Errors: invalid arguments → exit 2 / `RequestValidationError`; unknown asset → `AssetNotFoundError`;

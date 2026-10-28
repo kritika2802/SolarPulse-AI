@@ -91,7 +91,7 @@ def register_tools(server: MCPServer, ctx: ServiceContext) -> None:
         ],
         limit: Annotated[
             int, Field(ge=1, le=MAX_TELEMETRY_LIMIT, description="Maximum records to return.")
-        ] = 200,
+        ] = 96,
     ) -> TelemetryResponse:
         return run_service(
             ctx,

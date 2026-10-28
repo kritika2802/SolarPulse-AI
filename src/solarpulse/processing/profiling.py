@@ -14,6 +14,7 @@ import polars as pl
 
 from solarpulse.catalog.models import DatasetEntry, ExpectedFile, FileRole
 from solarpulse.processing.timestamps import detect_format
+from solarpulse.storage.interfaces import Storage
 
 TS_COL, PLANT_COL, KEY_COL = "DATE_TIME", "PLANT_ID", "SOURCE_KEY"
 
@@ -294,3 +295,20 @@ def render_markdown(profile: dict[str, Any]) -> str:
         if f["findings"]:
             lines += ["**Findings**", ""] + [f"- {x}" for x in f["findings"]] + [""]
     return "\n".join(lines)
+
+
+def write_dataset_profile(entry: DatasetEntry, storage: Storage) -> tuple[str, dict[str, Any]]:
+    """Profile the latest bronze files and store JSON + Markdown under _metadata/profiles."""
+    import json
+
+    from solarpulse.ingestion.landing import latest_bronze_files
+
+    run, keys = latest_bronze_files(storage, entry.dataset_id)
+    paths = {n: p for n, k in keys.items() if (p := storage.local_path(k)) is not None}
+    profile = profile_dataset(entry, paths, run.ingestion_run_id)
+    prefix = f"_metadata/profiles/{entry.dataset_id}/{run.ingestion_run_id}"
+    storage.write_bytes(
+        f"{prefix}/profile.json", json.dumps(profile, indent=2, default=str).encode()
+    )
+    storage.write_bytes(f"{prefix}/profile.md", render_markdown(profile).encode())
+    return prefix, profile

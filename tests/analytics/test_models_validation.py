@@ -45,7 +45,7 @@ def test_sensitivity_enum() -> None:
         {
             "start_datetime_utc": "2020-06-01T00:00:00Z",
             "end_datetime_utc": "2020-06-02T00:00:00Z",
-            "limit": 1001,
+            "limit": 501,
         },
         {
             "start_datetime_utc": "2020-06-01T00:00:00Z",

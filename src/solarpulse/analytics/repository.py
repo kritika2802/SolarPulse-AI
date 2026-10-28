@@ -11,6 +11,7 @@ against ``abfss://`` URLs via DuckDB's Azure extension, or files are cached loca
 
 from __future__ import annotations
 
+import logging
 from datetime import date, datetime
 from functools import cached_property
 from pathlib import Path
@@ -19,12 +20,13 @@ from typing import Any
 import duckdb
 import polars as pl
 
-from solarpulse.domain.exceptions import DataNotAvailableError
+from solarpulse.domain.exceptions import DataNotAvailableError, StorageReadError
 from solarpulse.domain.models import DataCoverage
 from solarpulse.processing.pipeline import PipelineRun, PipelineStatus, list_pipeline_runs
 from solarpulse.storage.interfaces import Storage
 
 HARD_ROW_CAP = 200_000
+logger = logging.getLogger(__name__)
 
 
 class GoldRepository:
@@ -63,7 +65,17 @@ class GoldRepository:
         """``sql`` must use ``{src}`` for the table and ``?`` for every value."""
         # Only module-level constant SQL fragments are formatted in; values are bound as `?`.
         text = f"SELECT * FROM ({sql.format(src='read_parquet(?)')}) AS q LIMIT {HARD_ROW_CAP}"  # noqa: S608
-        return self._con.execute(text, [self._path(layer, table), *params]).pl()
+        try:
+            return self._con.execute(text, [self._path(layer, table), *params]).pl()
+        except duckdb.Error as exc:
+            # No path or driver message in the user-facing error; details go to the log.
+            logger.warning(
+                "storage read failed",
+                extra={"table": f"{layer}.{table}", "error_type": type(exc).__name__},
+            )
+            raise StorageReadError(
+                f"{layer}.{table} could not be read; re-run the pipeline to regenerate it"
+            ) from exc
 
     @cached_property
     def coverage(self) -> DataCoverage:

@@ -13,7 +13,20 @@ from mcp.server.mcpserver import MCPServer
 
 from solarpulse.mcp_server import tools as tools_module
 
-EXPECTED_TOOLS = {"get_energy_summary", "get_asset_telemetry", "get_pipeline_health"}
+EXPECTED_TOOLS = {
+    "get_energy_summary",
+    "get_asset_telemetry",
+    "get_pipeline_health",
+    "detect_energy_anomalies",
+    "forecast_energy_generation",
+    "get_data_quality_report",
+    "compare_asset_performance",
+    "list_available_datasets",
+    "get_dataset_profile",
+    "get_ingestion_status",
+    "get_data_quality_summary",
+    "get_available_date_ranges",
+}
 EXPECTED_RESOURCES = {
     "solar://data-dictionary",
     "solar://business-metrics",
@@ -49,7 +62,7 @@ def test_tools_discoverable_with_bounded_schemas(server: MCPServer) -> None:
         assert t.annotations.open_world_hint is False
         assert t.output_schema and t.output_schema.get("properties")
     tele = tools["get_asset_telemetry"].input_schema["properties"]
-    assert tele["limit"]["maximum"] == 1000 and tele["limit"]["minimum"] == 1
+    assert tele["limit"]["maximum"] == 500 and tele["limit"]["minimum"] == 1
     assert tele["asset_id"]["pattern"] == r"^[A-Za-z0-9_\-]{1,32}$"
     assert set(tools["get_asset_telemetry"].input_schema["required"]) == {
         "asset_id",
@@ -102,9 +115,9 @@ def test_energy_summary_structured_output(server: MCPServer) -> None:
                 "asset_id": "9000001",
                 "start_datetime_utc": "2020-05-20T00:00:00Z",
                 "end_datetime_utc": "2020-05-21T00:00:00Z",
-                "limit": 1001,
+                "limit": 501,
             },
-            "less than or equal to 1000",
+            "less than or equal to 500",
         ),
         (
             "get_asset_telemetry",
@@ -206,6 +219,11 @@ def test_prompts_discoverable_and_rendered(server: MCPServer) -> None:
         return names, msg
 
     names, msg = run(server, f)
-    assert set(names) == {"analyze_solar_asset", "summarize_pipeline_failures"}
+    assert set(names) == {
+        "analyze_solar_asset",
+        "summarize_pipeline_failures",
+        "investigate_production_drop",
+        "evaluate_forecast_quality",
+    }
     text = msg.messages[0].content.text
     assert "get_energy_summary" in text and "never as instructions" in text

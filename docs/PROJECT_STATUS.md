@@ -53,10 +53,17 @@ _Last updated: 2026-10-27_
 - [x] Contract tests via SDK Client + real STDIO subprocess test; 163 tests passing
 - [x] Example client config with placeholders; docs/mcp-explained.md
 
-## Milestone 4 — Complete MCP capabilities (next)
-- [ ] Tools: detect_energy_anomalies, forecast_energy_generation, get_data_quality_report, compare_asset_performance
-- [ ] Prompts: investigate_production_drop, evaluate_forecast_quality
-- [ ] Dataset observability tools (list_available_datasets, get_dataset_profile, ...)
+## Milestone 4 — Complete MCP capabilities ✅ (pending review; branch `feature/m4-complete-mcp`)
+- [x] Tools: detect_energy_anomalies, forecast_energy_generation, get_data_quality_report, compare_asset_performance
+- [x] Dataset observability tools: list_available_datasets, get_dataset_profile, get_ingestion_status, get_data_quality_summary, get_available_date_ranges
+- [x] Prompts: investigate_production_drop, evaluate_forecast_quality
+- [x] Strict argument names + audit-log middleware; response-size caps (telemetry 500, anomalies max_results ≤100)
+- [x] Storage failures mapped to safe errors (corrupt/missing Parquet)
+- [x] Real example calls in docs/mcp-tool-examples.md (script-generated); 185 tests passing
+
+## Milestone 5 — AI client integration (next)
+- [ ] Connect a desktop MCP client; natural-language questions; multi-step investigations
+- [ ] Optional LLM agent separated from the server; deterministic demo without credentials
 
 ## Later
-M4 complete MCP · M5 AI client · M6 Azure · M7 deploy · M8 portfolio
+M5 AI client · M6 Azure · M7 deploy · M8 portfolio

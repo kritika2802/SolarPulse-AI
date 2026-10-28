@@ -42,3 +42,14 @@ def run_service[ReqT: BaseModel, RespT: BaseModel](
     except SolarPulseError as exc:
         # Domain errors are written for end users (no paths, no secrets, no traces).
         raise ToolError(f"{type(exc).__name__}: {exc}") from None
+
+
+def run_plain[RespT: BaseModel](
+    ctx: ServiceContext, fn: Callable[[ServiceContext], RespT]
+) -> RespT:
+    """Service call without arguments (same locking and error mapping)."""
+    try:
+        with SERVICE_LOCK:
+            return fn(ctx)
+    except SolarPulseError as exc:
+        raise ToolError(f"{type(exc).__name__}: {exc}") from None

@@ -136,21 +136,10 @@ def ingest(source: Annotated[str, typer.Option("--source", help="Dataset id")]) 
 @datasets_app.command("profile")
 def datasets_profile(dataset_id: str) -> None:
     """Profile the latest bronze files; writes JSON + Markdown under _metadata/profiles."""
-    from solarpulse.processing.profiling import profile_dataset, render_markdown
+    from solarpulse.processing.profiling import write_dataset_profile
 
     try:
-        storage = _storage()
-        entry = _entry(dataset_id)
-        run, keys = latest_bronze_files(storage, dataset_id)
-        paths = {name: storage.local_path(k) for name, k in keys.items()}
-        profile = profile_dataset(
-            entry, {n: p for n, p in paths.items() if p}, run.ingestion_run_id
-        )
-        prefix = f"_metadata/profiles/{dataset_id}/{run.ingestion_run_id}"
-        storage.write_bytes(
-            f"{prefix}/profile.json", json.dumps(profile, indent=2, default=str).encode()
-        )
-        storage.write_bytes(f"{prefix}/profile.md", render_markdown(profile).encode())
+        prefix, profile = write_dataset_profile(_entry(dataset_id), _storage())
         typer.echo(f"profile written to {s_root()}/{prefix}/profile.(json|md)")
         for f in profile["files"]:
             typer.echo(f"- {f['file_name']}: {f['row_count']} rows; findings: {len(f['findings'])}")
@@ -331,7 +320,11 @@ def analyze_telemetry(asset: str, start_utc: str, end_utc: str, limit: int = 20)
 
 @analyze_app.command("anomalies")
 def analyze_anomalies(
-    start: str, end: str, asset: str | None = None, sensitivity: str = "medium"
+    start: str,
+    end: str,
+    asset: str | None = None,
+    sensitivity: str = "medium",
+    max_results: int = 25,
 ) -> None:
     """Anomaly detection (detect_energy_anomalies)."""
     from solarpulse.domain.models import AnomalyRequest
@@ -344,6 +337,7 @@ def analyze_anomalies(
         end_date=end,
         asset_id=asset,
         sensitivity=sensitivity,
+        max_results=max_results,
     )
 
 

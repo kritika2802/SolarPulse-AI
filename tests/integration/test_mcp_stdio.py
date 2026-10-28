@@ -45,7 +45,8 @@ def test_stdio_discovery_and_call(ctx: ServiceContext) -> None:  # noqa: F811
 
     out = anyio.run(main)
     assert out["protocol"]
-    assert {"get_energy_summary", "get_asset_telemetry", "get_pipeline_health"} == set(out["tools"])
+    assert {"get_energy_summary", "get_asset_telemetry", "get_pipeline_health"} <= set(out["tools"])
+    assert len(out["tools"]) == 12
     assert not out["result"].is_error
     assert out["result"].structured_content["assets_included"] == 2
     assert len(json.loads(out["assets"].contents[0].text)) == 2 + 16
