@@ -1,6 +1,6 @@
 # SolarPulse AI
 
-[![ci](https://github.com/<owner>/SolarPulse-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/<owner>/SolarPulse-AI/actions/workflows/ci.yml)
+[![ci](https://github.com/kritika2802/SolarPulse-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/kritika2802/SolarPulse-AI/actions/workflows/ci.yml)
 
 A renewable-energy intelligence platform: a reproducible data pipeline for solar plant
 telemetry, explainable analytics and forecasting, and a secure **Model Context Protocol (MCP)

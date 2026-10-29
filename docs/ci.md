@@ -34,7 +34,7 @@ uvx bandit==1.9.4 -r src -q
 ## Recommended repository settings (your action on GitHub)
 - Branch protection on `main`: require the four `ci` jobs, require a PR.
 - Enable secret scanning and push protection; enable Dependabot alerts.
-- Replace `<owner>` in the README badge with your GitHub user name.
+- The README badge points at `kritika2802/SolarPulse-AI`; it shows "no status" until the first run on `main`.
 
 ## Status
 The workflow has been validated with actionlint 1.7.12 and its end-to-end checker script was

@@ -1,6 +1,6 @@
 # SolarPulse MCP server (Streamable HTTP). Multi-stage, non-root, no data or secrets in the image.
 # Build:  docker build -t solarpulse-mcp:local .
-# NOTE: not built in CI yet; built/tested manually (see docs/remote-deployment.md).
+# Built and smoke-tested (healthz, MCP initialize, non-root) by the CI "infrastructure" job.
 
 FROM ghcr.io/astral-sh/uv:0.13.4 AS uv
 
