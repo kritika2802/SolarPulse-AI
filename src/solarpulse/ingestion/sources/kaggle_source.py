@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 import os
 import shutil
-import subprocess
+import subprocess  # nosec B404 - fixed argv list, no shell, timeout (see run())
 import sys
 from collections.abc import Callable, Mapping
 from pathlib import Path

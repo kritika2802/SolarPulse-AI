@@ -39,7 +39,7 @@ def build_report(storage: Storage, dataset_id: str) -> tuple[str, dict[str, Any]
         "| Status | Check | Kind | Table | Rows affected | Fraction |",
         "|---|---|---|---|---:|---:|",
     ]
-    order = {"fail": 0, "warn": 1, "pass": 2}
+    order = {"fail": 0, "warn": 1, "pass": 2}  # nosec B105
     for c in sorted(checks, key=lambda c: (order[c["status"]], c["check_id"], c["table"])):
         lines.append(
             f"| {c['status'].upper()} | {c['check_id']} | {c['kind']} | {c['table']} | "

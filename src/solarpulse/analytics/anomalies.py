@@ -241,13 +241,12 @@ def _interval_events(
 def _plant_expected(
     repo: GoldRepository, start: date, end: date, plant_id: int | None, p: SensitivityParams
 ) -> list[Anomaly]:
-    cov = repo.coverage
-    assert cov.first_date and cov.last_date
-    plants = repo.daily_plant(cov.first_date, cov.last_date, plant_id)
+    first_date, last_date = repo.date_range()
+    plants = repo.daily_plant(first_date, last_date, plant_id)
     if plants.height == 0:
         return []
     exp = plant_daily_expected(
-        repo, cov.first_date, cov.last_date, sorted(plants["plant_id"].unique().to_list())
+        repo, first_date, last_date, sorted(plants["plant_id"].unique().to_list())
     )
     d = (
         plants.filter(pl.col("is_complete_day"))

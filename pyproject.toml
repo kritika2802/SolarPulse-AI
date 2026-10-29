@@ -67,7 +67,7 @@ src = ["src", "tests", "scripts"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "N", "SIM", "RUF", "PTH", "DTZ"]
-ignore = ["S101"]  # assert is fine in tests
+ignore = []  # S101 (assert) is allowed only in tests, see per-file-ignores
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "DTZ"]

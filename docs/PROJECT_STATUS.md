@@ -97,5 +97,14 @@ _Last updated: 2026-10-28_
 - [x] docs/remote-deployment.md, docs/security.md, ADR 0013; 288 tests passing (2 skipped)
 - [ ] Image build/push and Azure deployment (needs Docker + your approval)
 
-## Milestone 8 — Portfolio readiness (next)
-- [ ] CI (GitHub Actions), README with diagrams, interview Q&A, final security review
+## Milestone 8 — Portfolio readiness ✅ (pending review; branch `feature/m8-portfolio`)
+- [x] CI: lint/types, tests + synthetic end-to-end, pip-audit + bandit, Bicep + image build/smoke (actionlint clean; not yet run on GitHub)
+- [x] Dependabot (uv, actions, docker); actions pinned to SHAs
+- [x] Security review: pip-audit, bandit, gitleaks clean; runtime asserts replaced; ruff S101 scoped to tests
+- [x] README rewrite with Mermaid architecture; docs/architecture.md (5 diagrams, rendered with mmdc)
+- [x] Interview guide, CI guide, ADR 0014, MIT LICENSE
+
+## Optional next steps (each needs your approval)
+- [ ] Push to GitHub, enable branch protection + secret scanning, watch the first CI run
+- [ ] Deploy Stage B (ADLS) and Stage D (Container Apps) and record verification
+- [ ] Live Claude run of `agent ask` (ANTHROPIC_API_KEY)

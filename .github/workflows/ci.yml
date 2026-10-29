@@ -1,0 +1,150 @@
+# Continuous integration: offline only. No cloud credentials, no secrets, no deployments.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.13.4"
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  lint:
+    name: Lint, format, types
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: Lockfile is up to date
+        run: uv lock --check
+      - run: uv sync --frozen --all-extras
+      - run: uv run ruff check src tests scripts
+      - run: uv run ruff format --check src tests scripts
+      - run: uv run mypy src
+
+  test:
+    name: Tests (offline, synthetic fixtures)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: Java for the PySpark parity tests
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: uv sync --frozen --all-extras
+      - name: pytest
+        env:
+          SPARK_LOCAL_IP: 127.0.0.1
+          SPARK_LOCAL_HOSTNAME: localhost
+        # Live-service tests are excluded; they also skip themselves without credentials.
+        run: uv run pytest -p no:cacheprovider -m "not network and not azure and not kaggle and not llm"
+      - name: End-to-end on synthetic data (pipeline -> MCP STDIO -> agent demo)
+        env:
+          SOLARPULSE_DATA_ROOT: ${{ runner.temp }}/e2e/data
+          SOLARPULSE_DATASET_ID: synthetic_solar_fixture
+          SOLARPULSE_LOG_LEVEL: WARNING
+        run: |
+          F="$RUNNER_TEMP/e2e/fixture"
+          uv run solarpulse datasets generate-synthetic --out "$F" --days 21
+          uv run solarpulse datasets download synthetic_solar_fixture --from-dir "$F"
+          uv run solarpulse ingest --source synthetic_solar_fixture
+          uv run solarpulse process --dataset synthetic_solar_fixture
+          uv run solarpulse agent demo --json > demo.json
+          python3 - <<'PY'
+          import json
+          text, dec, runs, i = open("demo.json").read(), json.JSONDecoder(), [], 0
+          while i < len(text.rstrip()):
+              obj, i = dec.raw_decode(text, i)
+              runs.append(obj)
+              while i < len(text) and text[i].isspace():
+                  i += 1
+          assert runs and all(r["stop_reason"] == "end_turn" for r in runs), runs
+          assert all(not s["is_error"] for r in runs for s in r["steps"]), "tool error in demo"
+          print(f"{len(runs)} demo scenarios OK")
+          PY
+
+  security:
+    name: Dependency audit, static analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Known vulnerabilities in locked dependencies (pip-audit)
+        run: |
+          uv export --frozen --all-extras --no-hashes --no-emit-project -q > requirements-audit.txt
+          uvx --from pip-audit==2.10.1 pip-audit -r requirements-audit.txt --disable-pip --no-deps
+      - name: Python security lint (bandit)
+        run: uvx bandit==1.9.4 -r src -q
+
+  infrastructure:
+    name: Bicep, scripts, container image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Bicep compiles (no deployment, no Azure login)
+        run: |
+          az bicep install --version v0.48.1
+          az bicep build --file infrastructure/bicep/main.bicep --stdout > /dev/null
+      - name: Shell syntax
+        run: bash -n infrastructure/entra/register-api.sh
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build image (not pushed)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          push: false
+          tags: solarpulse-mcp:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke test the container (auth disabled, loopback only, no data)
+        run: |
+          docker run -d --name mcp -p 127.0.0.1:8000:8000 \
+            -e SOLARPULSE_HTTP_AUTH_MODE=disabled \
+            -e SOLARPULSE_HTTP_ALLOW_UNAUTHENTICATED_BIND_ALL=true \
+            solarpulse-mcp:ci
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/healthz && break; sleep 1; done
+          test "$(docker inspect -f '{{.Config.User}}' solarpulse-mcp:ci)" != "" || { echo "image runs as root"; exit 1; }
+          curl -fsS -X POST http://127.0.0.1:8000/mcp \
+            -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' \
+            | grep -q '"serverInfo"'
+          echo "MCP initialize OK"
+      - name: Container logs
+        if: always()
+        run: docker logs mcp || true

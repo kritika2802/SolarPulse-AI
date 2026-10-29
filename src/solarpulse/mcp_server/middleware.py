@@ -29,7 +29,8 @@ class StrictToolArguments(ServerMiddleware[Any]):
 
     async def _allowed_args(self) -> dict[str, set[str]]:
         if self._allowed is None:
-            assert self._server is not None, "middleware not bound to a server"
+            if self._server is None:
+                raise RuntimeError("middleware not bound to a server")
             tools = await self._server.list_tools()
             self._allowed = {
                 t.name: set((t.input_schema or {}).get("properties", {})) for t in tools

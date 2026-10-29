@@ -25,8 +25,8 @@ def forecast_energy_generation(ctx: ServiceContext, req: ForecastRequest) -> For
             "forecasting currently supports plant assets only (e.g. 4135001)"
         )
     cov = repo.coverage
-    assert cov.first_date and cov.last_date
-    series = repo.daily_plant(cov.first_date, cov.last_date, asset.plant_id)
+    first_date, last_date = repo.date_range()
+    series = repo.daily_plant(first_date, last_date, asset.plant_id)
     feats = repo.forecasting_features(asset.plant_id)
     splits = dict(feats.select("target_date", "split").iter_rows())
     h = req.forecast_horizon_days
@@ -39,7 +39,7 @@ def forecast_energy_generation(ctx: ServiceContext, req: ForecastRequest) -> For
         if ok
     ]
     preds = model.predict(history, h)
-    origin = cov.last_date
+    origin = last_date
     points = []
     for i, p in enumerate(preds, start=1):
         iv = ev["intervals"].get(i)

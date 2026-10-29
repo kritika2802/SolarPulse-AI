@@ -46,9 +46,8 @@ def coverage_warnings(repo: GoldRepository, start: date, end: date) -> list[DQWa
 
 
 def plant_models(repo: GoldRepository, plant_ids: list[int]) -> dict[int, ExpectedPowerModel]:
-    cov = repo.coverage
-    assert cov.first_date and cov.last_date
-    full = repo.plant_intervals(cov.first_date, cov.last_date)
+    first_date, last_date = repo.date_range()
+    full = repo.plant_intervals(first_date, last_date)
     return {p: fit_expected_model(full, p) for p in plant_ids}
 
 

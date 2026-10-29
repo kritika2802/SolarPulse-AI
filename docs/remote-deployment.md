@@ -32,7 +32,7 @@ client ──HTTPS──▶ Container Apps ingress (TLS) ──▶ uvicorn :8000
    │                                                  └─ tools → services → GoldRepository (DuckDB) → ADLS cache
 ```
 
-- `/healthz` — unauthenticated liveness/readiness, returns only `{"status": "ok"}`.
+- `/healthz` — unauthenticated liveness/readiness; returns only `{"status": "ok", "version": ...}`, no data access.
 - `/.well-known/oauth-protected-resource/mcp` — RFC 9728 metadata pointing clients at the
   Entra issuer. A 401 response carries `WWW-Authenticate: Bearer resource_metadata=...`.
 - Stateless HTTP + JSON responses: any replica can answer any request, which is what makes

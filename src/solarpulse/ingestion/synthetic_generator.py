@@ -81,7 +81,7 @@ def _key(rng: random.Random) -> str:
 
 def generate_kaggle_like(out_dir: Path, spec: FixtureSpec | None = None) -> dict[str, Path]:
     spec = spec or FixtureSpec()
-    rng = random.Random(spec.seed)  # noqa: S311 - deterministic test data, not crypto
+    rng = random.Random(spec.seed)  # noqa: S311 # nosec B311 - deterministic test data
     out_dir.mkdir(parents=True, exist_ok=True)
     written: dict[str, Path] = {}
     steps = spec.days * 24 * 60 // spec.interval_minutes

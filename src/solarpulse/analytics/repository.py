@@ -77,7 +77,7 @@ class GoldRepository:
     def _q(self, layer: str, table: str, sql: str, params: list[Any]) -> pl.DataFrame:
         """``sql`` must use ``{src}`` for the table and ``?`` for every value."""
         # Only module-level constant SQL fragments are formatted in; values are bound as `?`.
-        text = f"SELECT * FROM ({sql.format(src='read_parquet(?)')}) AS q LIMIT {HARD_ROW_CAP}"  # noqa: S608
+        text = f"SELECT * FROM ({sql.format(src='read_parquet(?)')}) AS q LIMIT {HARD_ROW_CAP}"  # noqa: S608 # nosec B608
         try:
             return self._con.execute(text, [self._path(layer, table), *params]).pl()
         except duckdb.Error as exc:
@@ -89,6 +89,13 @@ class GoldRepository:
             raise StorageReadError(
                 f"{layer}.{table} could not be read; re-run the pipeline to regenerate it"
             ) from exc
+
+    def date_range(self) -> tuple[date, date]:
+        """First and last local date in gold; explicit error (not an assert) if gold is empty."""
+        cov = self.coverage
+        if cov.first_date is None or cov.last_date is None:
+            raise DataNotAvailableError("gold tables contain no dates for this dataset")
+        return cov.first_date, cov.last_date
 
     @cached_property
     def coverage(self) -> DataCoverage:
@@ -175,14 +182,15 @@ class GoldRepository:
             self._q(
                 "silver",
                 "telemetry_joined",
-                "SELECT count(*) AS n FROM {src} " + where,  # noqa: S608 - constant fragments
+                "SELECT count(*) AS n FROM {src} " + where,  # noqa: S608 # nosec B608
                 params,
             )["n"][0]
         )
         rows = self._q(
             "silver",
             "telemetry_joined",
-            "SELECT * FROM {src} " + where + " ORDER BY ts_utc, inverter_id LIMIT ?",  # noqa: S608
+            # constant fragments only; values are bound parameters
+            "SELECT * FROM {src} " + where + " ORDER BY ts_utc, inverter_id LIMIT ?",  # noqa: S608 # nosec B608
             [*params, int(limit)],
         )
         return rows, total

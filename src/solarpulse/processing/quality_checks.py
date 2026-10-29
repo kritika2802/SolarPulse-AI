@@ -17,7 +17,7 @@ class CheckKind(StrEnum):
 
 
 class CheckStatus(StrEnum):
-    PASS = "pass"  # noqa: S105 - not a password
+    PASS = "pass"  # noqa: S105 # nosec B105
     WARN = "warn"
     FAIL = "fail"
 

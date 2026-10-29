@@ -565,7 +565,7 @@ def _run_agent_cli(
 
     s = get_settings()
     limits = AgentLimits(max_tool_calls=max_tool_calls)
-    token = ""
+    token = ""  # nosec B105 - placeholder, filled from Entra only when --url is given
 
     if url is not None:
         try:

@@ -66,7 +66,8 @@ def create_http_app(
     check_configuration(s)
     auth = None
     if s.http_auth_mode == "entra":
-        assert s.entra_tenant_id and s.entra_audience and s.public_base_url
+        if not (s.entra_tenant_id and s.entra_audience and s.public_base_url):
+            raise InsecureConfigurationError("Entra settings missing")  # unreachable: checked
         token_verifier = token_verifier or EntraTokenVerifier(s.entra_tenant_id, s.entra_audience)
         auth = AuthSettings(
             issuer_url=entra_issuer(s.entra_tenant_id),

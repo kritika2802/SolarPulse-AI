@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import os
 import shutil
 from collections.abc import Iterator
@@ -11,6 +12,8 @@ pyspark = pytest.importorskip("pyspark", reason="pyspark not installed (optional
 # Some sandboxes cannot resolve their own hostname; harmless elsewhere.
 os.environ.setdefault("SPARK_LOCAL_IP", "127.0.0.1")
 os.environ.setdefault("SPARK_LOCAL_HOSTNAME", "localhost")
+# py4j logs at INFO from __del__ during interpreter shutdown, after pytest closed its streams.
+logging.getLogger("py4j").setLevel(logging.WARNING)
 if shutil.which("java") is None:
     pytest.skip("Java runtime not available for Spark", allow_module_level=True)
 

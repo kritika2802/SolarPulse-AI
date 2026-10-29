@@ -61,7 +61,8 @@ def fit_expected_model(
         raise InferenceError(f"no interval data for plant {plant_id}")
     total = int(p["inverters_reporting"].max())  # type: ignore[arg-type]
     start = p["date_local"].min()
-    assert isinstance(start, date)
+    if not isinstance(start, date):
+        raise InferenceError(f"no calibration dates for plant {plant_id}")
     end = start + timedelta(days=calibration_days - 1)
     cal = p.filter(
         pl.col("date_local").is_between(start, end)
